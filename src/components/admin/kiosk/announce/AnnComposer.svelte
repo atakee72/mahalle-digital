@@ -23,6 +23,7 @@
    */
   import { t, tStr } from '../../../../lib/kiosk-i18n';
   import { truncate } from './annFormat';
+  import { autoGrow } from '../../../../lib/autoGrow';
 
   let {
     mode,
@@ -127,8 +128,9 @@
         oninput={onFieldInput}
         placeholder={$t['admin.ann.field.bodyPh']}
         rows="4"
+        use:autoGrow={{ value: body, maxVh: 0.6 }}
         class="font-bricolage"
-        style="{fieldStyle} min-height: 84px; border: {body ? '1.5px solid var(--k-ink)' : '1px solid var(--k-rule)'};"
+        style="{fieldStyle} resize: none; min-height: 84px; border: {body ? '1.5px solid var(--k-ink)' : '1px solid var(--k-rule)'};"
       ></textarea>
     </div>
   </div>

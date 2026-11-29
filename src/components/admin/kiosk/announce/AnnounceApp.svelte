@@ -409,7 +409,9 @@
     {/if}
   </section>
 
-  <section class="px-4 pt-5 pb-8 md:px-9 md:pt-[22px] md:pb-8 grid grid-cols-1 md:[grid-template-columns:460px_1fr] gap-6 items-start">
+  <!-- One column since 2026-11-29: the writing box spans the page, the board and the
+       archive follow below (archive rows are folded, see AnnCard `collapsible`). -->
+  <section class="px-4 pt-5 pb-8 md:px-9 md:pt-[22px] md:pb-8 flex flex-col gap-6">
     <div class="relative" id="ann-composer">
       <div class="md:hidden mb-3.5">
         <button
@@ -497,6 +499,7 @@
             <div style:view-transition-name={'ann-' + item._id}>
               <AnnCard
                 {item}
+                collapsible
                 compact={compactCards}
                 onEdit={handleEditClick}
                 onUnpin={handleUnpin}

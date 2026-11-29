@@ -27,6 +27,7 @@
     item,
     compact = false,
     pending = false,
+    collapsible = false,
     onEdit,
     onUnpin,
     onRepin,
@@ -35,6 +36,8 @@
     item: any;
     compact?: boolean;
     pending?: boolean;
+    /** Archive rows: only the head shows, a click opens text + actions (2026-11-29). */
+    collapsible?: boolean;
     onEdit: (item: any) => void;
     onUnpin: (item: any) => void;
     onRepin: (item: any) => void;
@@ -46,6 +49,12 @@
   // pending items are drawn with the pinned (ink) treatment even before
   // the server has actually set pinnedUntil.
   const inkTreatment = $derived(pending || pinned);
+
+  // A folded row is an archive card only; pinned and pending cards always show everything.
+  let open = $state(false);
+  const folds = $derived(collapsible && !inkTreatment);
+  const showBody = $derived(!folds || open);
+  const bodyId = $derived('ann-body-' + item._id);
 
   const fg = $derived(inkTreatment ? 'var(--k-paper)' : 'var(--k-ink)');
   const fgSoft = $derived(inkTreatment ? 'rgba(243,234,216,0.72)' : 'var(--k-ink-soft)');
@@ -103,8 +112,8 @@
     </div>
   {/if}
 
-  <div style="padding: {compact ? '13px 15px 11px' : '15px 18px 12px'};">
-    <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px;">
+  {#snippet headRow()}
+    <span style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px;">
       {#if pending}
         <span
           class="font-dmmono ann-pending-chip"
@@ -129,17 +138,51 @@
       <span class="font-dmmono" style="font-size: 10px; color: {fgMute}; margin-left: auto;">
         {fmtCreated(item.createdAt, lang)}{(item.editCount ?? 0) >= 1 ? ` · ${tStr($t['admin.ann.meta.edited'], { n: item.editCount })}` : ''}
       </span>
-    </div>
-    <h3
+    </span>
+  {/snippet}
+  {#snippet titleText()}
+    <span
       class="font-bricolage"
-      style="margin: 0 0 6px; font-size: {compact ? '16px' : '19px'}; font-weight: 700; letter-spacing: -0.015em; line-height: 1.25; overflow-wrap: anywhere;"
-    >{item.title}</h3>
-    <p
-      class="font-bricolage"
-      style="margin: 0; font-size: {compact ? '12.5px' : '13.5px'}; line-height: 1.55; color: {fgSoft}; overflow-wrap: anywhere;"
-    >{item.body}</p>
+      style="display: block; font-size: {compact ? '16px' : '19px'}; font-weight: 700; letter-spacing: -0.015em; line-height: 1.25; overflow-wrap: anywhere;"
+    >{item.title}</span>
+  {/snippet}
+
+  <div style="padding: {compact ? '13px 15px 11px' : '15px 18px 12px'};">
+    {#if folds}
+      <h3 style="margin: 0;">
+        <button
+          type="button"
+          data-ann-toggle
+          aria-expanded={open}
+          aria-controls={bodyId}
+          onclick={() => (open = !open)}
+          style="display: block; width: 100%; text-align: left; background: transparent; border: 0; padding: 0; color: inherit; cursor: pointer;"
+        >
+          {@render headRow()}
+          <span style="display: flex; gap: 10px; align-items: flex-start;">
+            <span style="flex: 1; min-width: 0;">{@render titleText()}</span>
+            <span
+              aria-hidden="true"
+              class="font-dmmono"
+              style="flex: none; font-size: 15px; line-height: 1.6; color: var(--k-accent); transform: rotate({open ? 180 : 0}deg); transition: transform 0.15s;"
+            >▾</span>
+          </span>
+        </button>
+      </h3>
+    {:else}
+      {@render headRow()}
+      <h3 style="margin: 0;">{@render titleText()}</h3>
+    {/if}
+    {#if showBody}
+      <p
+        id={bodyId}
+        class="font-bricolage"
+        style="margin: 6px 0 0; font-size: {compact ? '12.5px' : '13.5px'}; line-height: 1.55; color: {fgSoft}; overflow-wrap: anywhere; white-space: pre-line;"
+      >{item.body}</p>
+    {/if}
   </div>
 
+  {#if showBody}
   <div style="padding: {compact ? '10px 15px' : '11px 18px'}; border-top: 1px dashed {dash}; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
     {#if inkTreatment}
       {@render ghostBtn($t['admin.ann.action.edit'], 'onInk', () => onEdit(item))}
@@ -152,4 +195,5 @@
       <span class="font-dmmono" style="font-size: 10px; color: {fgMute}; margin-left: auto;">{$t['admin.ann.micro.displace']}</span>
     {/if}
   </div>
+  {/if}
 </article>
