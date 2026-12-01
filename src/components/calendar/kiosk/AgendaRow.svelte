@@ -5,7 +5,8 @@
 
   import { format } from 'date-fns';
   import { de as deLocale, enUS } from 'date-fns/locale';
-  import { CATEGORIES } from '../../../lib/calendar/categories';
+  import { eventCategories, splitFill } from '../../../lib/calendar/categories';
+  import CategoryChip from './CategoryChip.svelte';
   import { eventSpanDays, isLiveNow } from '../../../lib/calendar/eventTime';
   import { now } from '../../../lib/calendar/nowTicker';
   import { t, locale } from '../../../lib/kiosk-i18n';
@@ -13,7 +14,7 @@
   import { rsvpMutation } from '../../../lib/calendarMutations';
   import { showError } from '../../../utils/toast';
   import StatusBadge from '../../forum/kiosk/StatusBadge.svelte';
-  import type { Event as EventDoc, EventCategory } from '../../../types';
+  import type { Event as EventDoc } from '../../../types';
   import NewMark from '../../forum/kiosk/NewMark.svelte';
   import MovedTag from './MovedTag.svelte';
 
@@ -61,8 +62,7 @@
   }
 
   const dateLocale = $derived($locale === 'de' ? deLocale : enUS);
-  const cat = $derived((ev.category ?? 'kiez') as EventCategory);
-  const style = $derived(CATEGORIES[cat]);
+  const cats = $derived(eventCategories(ev));
 
   const start = $derived(ev.startDate instanceof Date ? ev.startDate : new Date(ev.startDate));
   const end = $derived(ev.endDate instanceof Date ? ev.endDate : new Date(ev.endDate));
@@ -86,10 +86,6 @@
       ? (ev.author as any).name
       : null
   );
-
-  function categoryLabel(c: EventCategory): string {
-    return $t[`cal.cat.${c}.label` as const] as string;
-  }
 
   // Moderation badge — same precedence as forum cards
   // (ForumPostCard.svelte:167-173). Author lands here after submitting
@@ -156,11 +152,7 @@
     <!-- Body — under ghosting, location/meta fades; title + badge stay sharp. -->
     <div class="min-w-0">
       <div class="flex items-center flex-wrap gap-1.5 mb-1">
-        <span
-          class={`inline-flex items-center px-2 py-0.5 rounded font-dmmono font-semibold uppercase tracking-[0.1em] text-[10px] ${style.bgClass} ${style.textOnFill}`}
-        >
-          {categoryLabel(cat)}
-        </span>
+        <CategoryChip {cats} />
         {#if span > 1}
           <span class="font-dmmono uppercase text-[9.5px] tracking-[0.05em] px-[5px] py-px border rounded-[3px] text-paper/60 border-paper/30">
             {span} {$t['cal.span.days']}
@@ -248,18 +240,15 @@
   <article class={`flex items-stretch ${ghostOutline}`}>
     <!-- Colored category band on the left edge of the card -->
     <div
-      class={`${style.bgClass} w-[6px] self-stretch shrink-0`}
+      class="w-[6px] self-stretch shrink-0"
+      style={`background: ${splitFill(cats)}`}
       aria-hidden="true"
     ></div>
 
     <!-- Body -->
     <div class="flex-1 min-w-0 py-3.5 pl-4">
       <div class="flex items-center flex-wrap gap-2 mb-1.5">
-        <span
-          class={`inline-flex items-center px-2 py-0.5 rounded font-dmmono font-semibold uppercase tracking-[0.1em] text-[10px] ${style.bgClass} ${style.textOnFill}`}
-        >
-          {categoryLabel(cat)}
-        </span>
+        <CategoryChip {cats} />
         {#if span > 1}
           <span class="font-dmmono uppercase text-[9.5px] tracking-[0.05em] text-ink-mute">
             {span} {$t['cal.span.days']}

@@ -83,6 +83,7 @@
       title: source.title ?? '',
       body: source.body ?? '',
       category: (source.category ?? 'kiez') as EventCategory,
+      category2: (source.category2 ?? null) as EventCategory | null,
       // All-day: the stored bounds are Berlin day bounds (since 2026-09-27) —
       // read the civil day in Berlin, never the browser's local date. Rows
       // stored before the fix (UTC midnight → 23:59:59Z) carry the meant day
@@ -156,6 +157,7 @@
         title: s.title,
         body: s.body,
         category: s.category,
+        category2: s.category2 ?? null,
         startDate: s.startDate,
         startTime: s.startTime,
         endDate: s.endDate,
@@ -186,6 +188,7 @@
     title: initialValues.title ?? '',
     body: initialValues.body ?? '',
     category: (initialValues.category ?? 'kiez') as EventCategory,
+    category2: (initialValues.category2 ?? null) as EventCategory | null,
     startDate: initialValues.startDate ?? berlinTodayISO(),
     startTime: initialValues.startTime ?? '09:00',
     endDate: initialValues.endDate ?? berlinTodayISO(),
@@ -206,6 +209,7 @@
       title: values.title,
       body: values.body,
       category: values.category,
+      category2: values.category2 ?? null,
       startDate: values.startDate,
       startTime: values.startTime,
       endDate: values.endDate,
@@ -280,6 +284,8 @@
         startDate: startISO,
         endDate: endISO,
         category: values.category,
+        // Edit: always sent, null when none, so a removed second category is removed.
+        category2: values.category2 ?? null,
         capacity: values.capacity ?? null,
         allDay: values.allDay,
         visibility: values.visibility,

@@ -20,6 +20,8 @@ type CreateEventInput = {
   startDate: string; // ISO datetime
   endDate: string;
   category: string;
+  /** Optional second category; null removes it on an edit. */
+  category2?: string | null;
   capacity?: number | null;
   allDay?: boolean;
   visibility?: 'public' | 'private';

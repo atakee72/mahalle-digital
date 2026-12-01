@@ -23,7 +23,7 @@
   } from 'date-fns';
   import { de as deLocale, enUS } from 'date-fns/locale';
 
-  import { CATEGORIES } from '../../../../lib/calendar/categories';
+  import { CATEGORIES, eventCategories } from '../../../../lib/calendar/categories';
   import { tick } from 'svelte';
   import { swipeX } from '../../../../lib/swipe';
   import { resolveDragEnd } from '../../../../lib/calendar/rangeDrag';
@@ -583,7 +583,7 @@
           </span>
           <span class="flex gap-0.5 h-1 items-center">
             {#each cellEvents as ev (String(ev._id) + cell.toISOString())}
-              {@const cellCat = (ev.category ?? 'kiez') as EventCategory}
+              {@const cellCat = eventCategories(ev)[0]}
               <span
                 class={`w-1 h-1 rounded-full ${CATEGORIES[cellCat].bgClass}`}
                 aria-hidden="true"

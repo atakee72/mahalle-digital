@@ -13,6 +13,7 @@
     title: string;
     body: string;
     category: EventCategory;
+    category2?: EventCategory | null;
     startDate: string;
     startTime: string;
     endDate: string;

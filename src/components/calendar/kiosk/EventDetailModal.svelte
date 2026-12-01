@@ -28,7 +28,8 @@
   import OwnStatusBanner from '../../forum/kiosk/states/OwnStatusBanner.svelte';
   import KioskReportModal from '../../forum/kiosk/KioskReportModal.svelte';
 
-  import { CATEGORIES } from '../../../lib/calendar/categories';
+  import { eventCategories } from '../../../lib/calendar/categories';
+  import CategoryChip from './CategoryChip.svelte';
   import { generateGoogleCalendarUrl, downloadIcsFile } from '../../../utils/calendarExport';
   import { confirmAction, showError } from '../../../utils/toast';
   import { isLiveNow } from '../../../lib/calendar/eventTime';
@@ -37,7 +38,7 @@
   import { now } from '../../../lib/calendar/nowTicker';
   import { t, tStr, locale } from '../../../lib/kiosk-i18n';
   import { createUserProfilesQuery } from '../../../lib/userProfilesQueries';
-  import type { Event as EventDoc, EventCategory } from '../../../types';
+  import type { Event as EventDoc } from '../../../types';
 
   let {
     event,
@@ -89,8 +90,7 @@
 
   // ─── Derived display ─────────────────────────────────────────────
   const dateLocale = $derived($locale === 'de' ? deLocale : enUS);
-  const cat = $derived((event?.category ?? 'kiez') as EventCategory);
-  const style = $derived(CATEGORIES[cat]);
+  const cats = $derived(eventCategories(event ?? {}));
 
   // ─── Moderation state (badge + own-banner) ───────────────────────
   // Badge precedence mirrors the forum cards (ForumPostCard.svelte:167-173).
@@ -396,16 +396,12 @@
              sits next to it when the event is pending/reported/rejected
              or warning-labelled. -->
         <div class="flex items-center flex-wrap gap-2 mb-3.5">
-          <div
-            class={`inline-flex items-center gap-2 px-3 py-1 rounded-full ${style.bgClass} ${style.textOnFill} border-2 border-ink font-bricolage font-bold text-[12px] tracking-[0.04em]`}
-          >
-            <span aria-hidden="true">{style.glyph}</span>
-            <span>{($t[`cal.cat.${cat}.label` as const] as string)?.toUpperCase()}</span>
+          <CategoryChip {cats} variant="pill">
             {#if isOfficial}
               <span class="w-px h-3 bg-paper/50" aria-hidden="true"></span>
               <span class="text-[10px] tracking-[0.08em]">{($t['cal.team'] as string)?.toUpperCase()}</span>
             {/if}
-          </div>
+          </CategoryChip>
           {#if event.movedAt}<MovedTag size="md" />{/if}
           {#if inferredBadge}
             <StatusBadge state={inferredBadge} size="md" />

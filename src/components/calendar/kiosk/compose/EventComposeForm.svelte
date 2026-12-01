@@ -3,6 +3,7 @@
     title: string;
     body: string;
     category: import('../../../../types').EventCategory;
+    category2?: import('../../../../types').EventCategory | null;
     startDate: string;
     startTime: string;
     endDate: string;
@@ -25,7 +26,7 @@
   // observe them for the preview sidebar and submit handler.
 
   import { onMount } from 'svelte';
-  import { CATEGORIES, CATEGORY_ORDER } from '../../../../lib/calendar/categories';
+  import { CATEGORIES, CATEGORY_ORDER, toggleCategory } from '../../../../lib/calendar/categories';
   import { scrollFade } from '../../../../lib/scrollFade';
   import { t } from '../../../../lib/kiosk-i18n';
   import { berlinTodayISO } from '../../../../lib/calendar/berlinDay';
@@ -75,7 +76,13 @@
   // svelte-ignore state_referenced_locally
   let body = $state(initialValues?.body ?? '');
   // svelte-ignore state_referenced_locally
-  let category = $state<EventCategory>(initialValues?.category ?? 'kiez');
+  let categories = $state<EventCategory[]>(
+    initialValues?.category
+      ? initialValues.category2 && initialValues.category2 !== initialValues.category
+        ? [initialValues.category, initialValues.category2]
+        : [initialValues.category]
+      : ['kiez']
+  );
   // svelte-ignore state_referenced_locally
   let startDate = $state(initialValues?.startDate ?? todayISO());
   // svelte-ignore state_referenced_locally
@@ -124,7 +131,8 @@
     onChange({
       title,
       body,
-      category,
+      category: categories[0],
+      category2: categories[1] ?? null,
       startDate,
       startTime,
       endDate,
@@ -185,14 +193,15 @@
     </div>
     <div
       use:scrollFade
-      class="kiosk-scroll-fade no-scrollbar flex gap-1.5 overflow-x-auto pt-0.5 pb-3 -mx-4 md:-mx-9 lg:-mx-10 px-4 md:px-9 lg:px-10"
+      class="kiosk-scroll-fade no-scrollbar flex gap-1.5 lg:flex-wrap lg:gap-y-2 overflow-x-auto pt-0.5 pb-3 -mx-4 md:-mx-9 lg:-mx-10 px-4 md:px-9 lg:px-10"
     >
       {#each CATEGORY_ORDER as cat (cat)}
         {@const style = CATEGORIES[cat]}
-        {@const on = category === cat}
+        {@const rank = categories.indexOf(cat)}
+        {@const on = rank >= 0}
         <button
           type="button"
-          onclick={() => (category = cat)}
+          onclick={() => (categories = toggleCategory(categories, cat))}
           aria-pressed={on}
           class={`relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-bricolage font-semibold text-[13px] border-[1.5px] transition-all flex-shrink-0 ${
             on
@@ -202,6 +211,14 @@
         >
           <span aria-hidden="true">{style.glyph}</span>
           <span>{$t[`cal.cat.${cat}.label` as const]}</span>
+          {#if on}
+            <span
+              data-cat-rank={rank + 1}
+              aria-hidden="true"
+              class="inline-flex items-center justify-center w-4 h-4 rounded-full border border-current font-dmmono text-[10px] leading-none"
+            >{rank + 1}</span>
+            <span class="sr-only">{rank === 0 ? $t['cal.compose.category.main'] : $t['cal.compose.category.second']}</span>
+          {/if}
           <!-- Invisible hit-area extender (SaveToggle pattern) — the small
                pill is a deliberate look, so the tap target grows without it.
                The row is an overflow-x scroller, so anything outside its

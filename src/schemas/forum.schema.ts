@@ -123,9 +123,21 @@ export const PostMoveSchema = z.object({
   to: PostCollectionSchema
 });
 
-// Event Schema (Calendar) — kiosk redesign uses 6 categories
-// (kiez/oeffentlich/markt/kultur/sport/sonstiges). Capacity + allDay
+// Event Schema (Calendar) — nine categories since 2026-12-01 (keep this list
+// equal to CATEGORY_ORDER in lib/calendar/categories.ts; a test pins it). Capacity + allDay
 // are optional in v1; recurring/visibility/isOfficial deferred to v1.1+.
+export const EVENT_CATEGORY_VALUES = [
+  'kiez',
+  'oeffentlich',
+  'markt',
+  'kultur',
+  'sport',
+  'sonstiges',
+  'kinder',
+  'natur',
+  'lernen'
+] as const;
+
 const EventBaseSchema = z.object({
   title: z.string()
     .min(5, 'Title must be at least 5 characters')
@@ -138,14 +150,10 @@ const EventBaseSchema = z.object({
   startDate: z.coerce.date(),
   endDate: z.coerce.date(),
   location: z.string().max(200).optional(),
-  category: z.enum([
-    'kiez',
-    'oeffentlich',
-    'markt',
-    'kultur',
-    'sport',
-    'sonstiges'
-  ]).optional().default('kiez'),
+  category: z.enum(EVENT_CATEGORY_VALUES).optional().default('kiez'),
+  // Optional second category (2026-12-01). null = remove it on an edit. The
+  // routes drop a value equal to the main category (normalizeSecondCategory).
+  category2: z.enum(EVENT_CATEGORY_VALUES).nullish(),
   capacity: z.number().int().min(1).max(10000).nullish(),
   allDay: z.boolean().optional().default(false),
   visibility: z.enum(['public', 'private']).optional().default('public'),

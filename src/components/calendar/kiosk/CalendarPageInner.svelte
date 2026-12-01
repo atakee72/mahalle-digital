@@ -34,7 +34,7 @@
   import CalendarFilteredEmpty from './states/CalendarFilteredEmpty.svelte';
   import CalendarError from './states/CalendarError.svelte';
 
-  import { CATEGORY_ORDER } from '../../../lib/calendar/categories';
+  import { CATEGORY_ORDER, eventMatchesCategories } from '../../../lib/calendar/categories';
   import { countLiveNow, countEventsThisWeek } from '../../../lib/calendar/eventTime';
   import { locale, t } from '../../../lib/kiosk-i18n';
   import { getDefaultCalendarQueryOptions } from '../../../lib/calendarQueryOptions';
@@ -314,7 +314,8 @@
 
   const displayedEvents = $derived(
     events.filter((ev) => {
-      if (ev.category && !active.has(ev.category as EventCategory)) return false;
+      // No category counts as Kiez (eventCategories); two categories: either one matches.
+      if (!eventMatchesCategories(ev, active)) return false;
       if ((myRsvps || myMaybes) && currentUserId) {
         // "Zugesagt" means committed (going only); "Vielleicht" covers
         // maybe-RSVPs. Both active = OR (an RSVP is one or the other).

@@ -14,6 +14,8 @@ export type EventDraftValues = {
   title: string;
   body: string;
   category: EventCategory;
+  /** Optional second category (2026-12-01); older stored drafts have none. */
+  category2?: EventCategory | null;
   startDate: string; // ISO date (yyyy-mm-dd) — time stored separately
   startTime: string; // 'HH:mm'
   endDate: string;

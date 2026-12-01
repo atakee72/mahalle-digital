@@ -7,7 +7,7 @@
 
   import { format } from 'date-fns';
   import { de as deLocale, enUS } from 'date-fns/locale';
-  import { CATEGORIES } from '../../../lib/calendar/categories';
+  import { CATEGORIES, eventCategories, splitFill } from '../../../lib/calendar/categories';
   import { eventSpanDays } from '../../../lib/calendar/eventTime';
   import { locale, t } from '../../../lib/kiosk-i18n';
   import type { Event as EventDoc, EventCategory } from '../../../types';
@@ -58,8 +58,26 @@
   const isLeading = $derived(spanStart || (!spanMid && !spanEnd));
   const isTrailing = $derived(spanEnd || (!spanMid && !spanStart));
 
-  const cat = $derived((ev.category ?? 'kiez') as EventCategory);
+  const cats = $derived(eventCategories(ev));
+  // eventCategories() falls back to Kiez for a missing or unknown value
+  const cat = $derived(cats[0] as EventCategory);
   const style = $derived(CATEGORIES[cat]);
+  // Two categories: the trailing piece ends in a wedge of the second colour;
+  // text keeps the MAIN colour's text rule and stops before the wedge.
+  const WEDGE_PX = 18;
+  // A multi-day event (owner, 2026-12-01): the main colour runs from the first
+  // day, the whole LAST day is the second colour, cut in diagonally. That end
+  // piece carries no text, so no text colour is at stake.
+  const LEAD_PX = 10;
+  const lastDay = $derived(cats.length > 1 && isTrailing && !isLeading);
+  const wedge = $derived(cats.length > 1 && isTrailing && isLeading);
+  const pillStyle = $derived(
+    lastDay
+      ? `background: ${splitFill(cats, { leadPx: LEAD_PX })}`
+      : wedge
+      ? `background: ${splitFill(cats, { wedgePx: WEDGE_PX })}; padding-right: ${WEDGE_PX + 6}px`
+      : undefined
+  );
   const dateLocale = $derived($locale === 'de' ? deLocale : enUS);
 
   // Multi-day events render with a `· N Tage` suffix on the title
@@ -80,14 +98,18 @@
   {onclick}
   onpointerdown={(e) => e.stopPropagation()}
   aria-label={title}
-  class={`block w-full text-left ${style.bgClass} ${style.textOnFill} font-bricolage font-semibold text-[10.5px] leading-[1.3] px-1.5 py-px relative overflow-hidden whitespace-nowrap text-ellipsis border-y border-ink ${
+  data-cats={cats.join(',')}
+  style={pillStyle}
+  class={`block w-full text-left ${wedge || lastDay ? '' : style.bgClass} ${style.textOnFill} font-bricolage font-semibold text-[10.5px] leading-[1.3] px-1.5 py-px relative overflow-hidden whitespace-nowrap text-ellipsis border-y border-ink ${
     isLeading ? 'border-l rounded-l-[4px]' : ''
   } ${isTrailing ? 'border-r rounded-r-[4px]' : ''} ${
     spanMid || spanStart ? '-mr-px' : ''
   } ${ghostBorder} ${ghostOpacity} hover:brightness-95 transition-[filter] duration-150`}
 >
   {#if isLeading}
-    <span class="inline-flex items-center gap-1">
+    <!-- a block-level flex row: it ends at the pill's padding, so the title
+         is cut (with an ellipsis) BEFORE a two-category wedge, never over it -->
+    <span class="flex items-center gap-1 min-w-0 overflow-hidden">
       {#if isLive}
         <span
           class="inline-block w-[5px] h-[5px] rounded-full bg-ochre border border-ink shrink-0 k-cal-live-dot"
@@ -97,7 +119,7 @@
       {#if !ev.allDay}
         <span class="font-dmmono text-[9px] opacity-90 font-medium">{timeLabel}</span>
       {/if}
-      <span class="overflow-hidden text-ellipsis">{title}</span>
+      <span class="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{title}</span>
     </span>
   {:else}
     <!-- mid / end pieces stay blank so the colored bar runs unbroken -->

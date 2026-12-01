@@ -43,7 +43,7 @@ if (copyId !== null) {
     { _id: new ObjectId(copyId) },
     {
       projection: {
-        title: 1, body: 1, category: 1, startDate: 1, endDate: 1, allDay: 1, location: 1,
+        title: 1, body: 1, category: 1, category2: 1, startDate: 1, endDate: 1, allDay: 1, location: 1,
         capacity: 1, visibility: 1, tags: 1, author: 1, moderationStatus: 1
       }
     }
@@ -53,7 +53,7 @@ if (copyId !== null) {
   }
   // Allowlist + Date → string across the SSR boundary.
   copyFrom = JSON.parse(JSON.stringify({
-    title: source.title, body: source.body, category: source.category,
+    title: source.title, body: source.body, category: source.category, category2: source.category2 ?? null,
     startDate: source.startDate, endDate: source.endDate, allDay: source.allDay,
     location: source.location, capacity: source.capacity, visibility: source.visibility,
     tags: source.tags

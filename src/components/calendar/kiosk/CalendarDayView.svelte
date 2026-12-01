@@ -13,7 +13,7 @@
   import { eventCoversDay, isLiveNow } from '../../../lib/calendar/eventTime';
   import { now } from '../../../lib/calendar/nowTicker';
   import { swipeX } from '../../../lib/swipe';
-  import { CATEGORIES } from '../../../lib/calendar/categories';
+  import { CATEGORIES, eventCategories } from '../../../lib/calendar/categories';
   import { t, locale } from '../../../lib/kiosk-i18n';
   import type { Event as EventDoc, EventCategory } from '../../../types';
 
@@ -129,7 +129,7 @@
           <div class="flex flex-col gap-3">
             {#each dayEvents as ev (String(ev._id))}
               {@const eventId = String(ev._id)}
-              {@const catStyle = CATEGORIES[(ev.category ?? 'kiez') as EventCategory]}
+              {@const catStyle = CATEGORIES[eventCategories(ev)[0]]}
               <div
                 class={`bg-paper border-[1.5px] ${catStyle.borderClass} rounded-md shadow-sm overflow-hidden`}
               >

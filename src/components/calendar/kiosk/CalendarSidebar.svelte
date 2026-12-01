@@ -15,11 +15,12 @@
     isSameDay
   } from 'date-fns';
   import { de as deLocale, enUS } from 'date-fns/locale';
-  import { CATEGORIES } from '../../../lib/calendar/categories';
+  import { eventCategories, splitFill } from '../../../lib/calendar/categories';
+  import CategoryChip from './CategoryChip.svelte';
   import { eventCoversDay, isLiveNow } from '../../../lib/calendar/eventTime';
   import { now } from '../../../lib/calendar/nowTicker';
   import { t, locale } from '../../../lib/kiosk-i18n';
-  import type { Event as EventDoc, EventCategory } from '../../../types';
+  import type { Event as EventDoc } from '../../../types';
   import StatusBadge from '../../forum/kiosk/StatusBadge.svelte';
 
   function inferBadge(ev: EventDoc | undefined) {
@@ -62,8 +63,7 @@
   function eventDotColor(d: Date): string | null {
     const ev = events.find((e) => eventCoversDay(e, d));
     if (!ev) return null;
-    const cat = (ev.category ?? 'kiez') as EventCategory;
-    return CATEGORIES[cat].bgClass;
+    return splitFill(eventCategories(ev));
   }
 </script>
 
@@ -99,7 +99,8 @@
           {d.getDate()}
           {#if dotClass && !today}
             <div
-              class={`absolute left-1/2 -translate-x-1/2 bottom-0 w-1 h-1 rounded-full ${dotClass}`}
+              class="absolute left-1/2 -translate-x-1/2 bottom-0 w-1 h-1 rounded-full"
+              style={`background: ${dotClass}`}
               aria-hidden="true"
             ></div>
           {/if}
@@ -110,8 +111,6 @@
 
   <!-- LIVE NOW card -->
   {#if liveEvent}
-    {@const liveCat = (liveEvent.category ?? 'kiez') as EventCategory}
-    {@const liveStyle = CATEGORIES[liveCat]}
     <div class="mb-5 pl-4 pr-8">
       <div
         class="flex items-center gap-1.5 font-dmmono text-[10px] uppercase tracking-[0.12em] text-ochre mb-2"
@@ -123,9 +122,7 @@
         class="bg-paper border-2 border-ochre rounded-md px-3.5 py-3 shadow-[2px_2px_0_var(--k-ochre,#e8a53a)]"
       >
         <div class="flex items-center flex-wrap gap-1.5 mb-1">
-          <span class={`font-dmmono text-[10px] tracking-[0.1em] ${liveStyle.textClass}`}>
-            {liveStyle.glyph} {$t[`cal.cat.${liveCat}.label` as const]?.toUpperCase()}
-          </span>
+          <CategoryChip cats={eventCategories(liveEvent)} />
           {#if inferBadge(liveEvent)}
             <StatusBadge state={inferBadge(liveEvent)!} size="sm" />
           {/if}

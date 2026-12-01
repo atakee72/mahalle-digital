@@ -183,7 +183,7 @@ export interface Recommendation {
 }
 
 // Event Types (Calendar) — kiosk redesign:
-//   - 6 categories (kiez/oeffentlich/markt/kultur/sport/sonstiges)
+//   - 9 categories (kiez/oeffentlich/markt/kultur/sport/sonstiges + kinder/natur/lernen since 2026-12-01)
 //   - capacity?: cap on going-RSVPs — ENFORCED (2026-09-06): the RSVP API rejects an
 //     over-cap 'going' with 409 event_full (atomic), and RsvpButtons disables "ich komme"
 //     + shows "ausgebucht" when full. Absent/null capacity = unlimited.
@@ -195,7 +195,10 @@ export type EventCategory =
   | 'markt'
   | 'kultur'
   | 'sport'
-  | 'sonstiges';
+  | 'sonstiges'
+  | 'kinder'
+  | 'natur'
+  | 'lernen';
 
 export interface Event {
   _id?: ObjectId | string;
@@ -206,6 +209,8 @@ export interface Event {
   endDate: Date;
   location?: string;
   category?: EventCategory;
+  /** Optional second category (2026-12-01); never equal to `category`. Rules: lib/calendar/categories.ts */
+  category2?: EventCategory | null;
   capacity?: number;
   allDay?: boolean;
   visibility?: 'public' | 'private';
@@ -246,7 +251,7 @@ export interface Event {
  *  and nothing that belongs to the old event (answers, likes, saves, moderation state). */
 export type EventCopySource = Pick<
   Event,
-  'title' | 'body' | 'category' | 'startDate' | 'endDate' | 'allDay' | 'location' | 'capacity' | 'visibility' | 'tags'
+  'title' | 'body' | 'category' | 'category2' | 'startDate' | 'endDate' | 'allDay' | 'location' | 'capacity' | 'visibility' | 'tags'
 >;
 
 // News Types (Newsboard)

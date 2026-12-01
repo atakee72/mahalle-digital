@@ -6,7 +6,8 @@
 
   import { format, isValid } from 'date-fns';
   import { de as deLocale, enUS } from 'date-fns/locale';
-  import { CATEGORIES } from '../../../../lib/calendar/categories';
+  import { eventCategories } from '../../../../lib/calendar/categories';
+  import CategoryChip from '../CategoryChip.svelte';
   import { t, locale } from '../../../../lib/kiosk-i18n';
   import type { EventCategory } from '../../../../types';
 
@@ -14,6 +15,7 @@
     title: string;
     body: string;
     category: EventCategory;
+    category2?: EventCategory | null;
     startDate: string;
     startTime: string;
     endDate: string;
@@ -25,8 +27,7 @@
   let { values } = $props<{ values: Values }>();
 
   const dateLocale = $derived($locale === 'de' ? deLocale : enUS);
-  const cat = $derived(values.category);
-  const style = $derived(CATEGORIES[cat]);
+  const cats = $derived(eventCategories(values));
 
   // Compose a Date object from date+time strings; show fallback dash
   // when invalid.
@@ -49,10 +50,6 @@
       ? `${values.startTime || '–'}${values.endTime ? '–' + values.endTime : ''}`
       : '—'
   );
-
-  const catLabel = $derived(
-    ($t[`cal.cat.${cat}.label` as const] as string)?.toUpperCase() ?? cat.toUpperCase()
-  );
 </script>
 
 <p class="font-dmmono text-[10px] uppercase tracking-[0.12em] text-teal mb-2">
@@ -62,8 +59,11 @@
 <div
   class="bg-paper border-[1.5px] border-ink rounded-md p-3.5 mb-5 shadow-[2px_2px_0_var(--k-wine,#b23a5b)]"
 >
-  <div class={`font-dmmono text-[10px] uppercase tracking-[0.12em] ${style.textClass} mb-1`}>
-    {style.glyph} {catLabel} · {dateLabel} · {timeLabel}
+  <div class="mb-1.5">
+    <CategoryChip {cats} />
+  </div>
+  <div class="font-dmmono text-[10px] uppercase tracking-[0.12em] text-ink-mute mb-1">
+    {dateLabel} · {timeLabel}
   </div>
   {#if values.title}
     <div

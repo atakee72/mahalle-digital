@@ -15,6 +15,7 @@ import {
 import { requireMemberSession } from '../../../../lib/auth';
 import { alertModerationFlagged } from '../../../../lib/adminAlerts';
 import { moveChange, originalStart } from '../../../../lib/calendar/eventMove';
+import { normalizeSecondCategory } from '../../../../lib/calendar/categories';
 import { tellAboutMove } from '../../../../lib/calendar/eventMoveNotify';
 
 export const PUT: APIRoute = async ({ request, params }) => {
@@ -38,7 +39,7 @@ export const PUT: APIRoute = async ({ request, params }) => {
       return validation.response;
     }
 
-    const { title, body, startDate, endDate, location, category, capacity, allDay, visibility, tags } = validation.data;
+    const { title, body, startDate, endDate, location, category, category2, capacity, allDay, visibility, tags } = validation.data;
 
     const db = await connectDB();
     const eventsCollection = db.collection<Event>('events');
@@ -118,6 +119,22 @@ export const PUT: APIRoute = async ({ request, params }) => {
     if (endDate !== undefined) updateFields.endDate = new Date(endDate);
     if (location !== undefined) updateFields.location = location;
     if (category !== undefined) updateFields.category = category;
+    // Second category: absent = untouched, null = removed. A value equal to the
+    // main category (the new one, or the stored one) is dropped — also when only
+    // the MAIN category changed onto the stored second one.
+    const unsetFields: Record<string, ''> = {};
+    {
+      const mainAfter = category ?? existingEvent.category ?? 'kiez';
+      const secondAfter = normalizeSecondCategory(
+        mainAfter,
+        category2 !== undefined ? category2 : existingEvent.category2
+      );
+      if (secondAfter) {
+        if (category2 !== undefined) updateFields.category2 = secondAfter;
+      } else if (existingEvent.category2 !== undefined) {
+        unsetFields.category2 = '';
+      }
+    }
     if (capacity !== undefined) updateFields.capacity = capacity;
     if (allDay !== undefined) updateFields.allDay = allDay;
     if (visibility !== undefined) updateFields.visibility = visibility;
@@ -157,7 +174,9 @@ export const PUT: APIRoute = async ({ request, params }) => {
         $push: {
           editHistory: editHistoryEntry
         },
-        ...(backAtOriginal ? { $unset: { movedAt: '', movedFromStart: '' } } : {})
+        ...(backAtOriginal || Object.keys(unsetFields).length
+          ? { $unset: { ...(backAtOriginal ? { movedAt: '', movedFromStart: '' } : {}), ...unsetFields } }
+          : {})
       },
       { returnDocument: 'after' }
     );

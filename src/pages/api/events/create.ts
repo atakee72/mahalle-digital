@@ -9,6 +9,7 @@ import { EventCreateSchema } from '../../../schemas/forum.schema';
 import { parseRequestBody } from '../../../schemas/validation.utils';
 import { moderateText, checkSpamWithGPT, createFlaggedContentRecord, mergeModerationResults } from '../../../lib/moderation';
 import { requireMemberSession } from '../../../lib/auth';
+import { normalizeSecondCategory } from '../../../lib/calendar/categories';
 import { alertContentNew, alertModerationFlagged } from '../../../lib/adminAlerts';
 
 export const POST: APIRoute = async ({ request }) => {
@@ -31,7 +32,7 @@ export const POST: APIRoute = async ({ request }) => {
       return validation.response;
     }
 
-    const { title, body, startDate, endDate, location, category, capacity, allDay, visibility, tags } = validation.data;
+    const { title, body, startDate, endDate, location, category, category2, capacity, allDay, visibility, tags } = validation.data;
 
     // Admins are exempt from AI moderation (their content is auto-approved —
     // they run the review queue). Skips the OpenAI calls entirely.
@@ -69,6 +70,9 @@ export const POST: APIRoute = async ({ request }) => {
       endDate: new Date(endDate),
       location: location || null,
       category: category || 'kiez',
+      ...(normalizeSecondCategory(category || 'kiez', category2)
+        ? { category2: normalizeSecondCategory(category || 'kiez', category2) }
+        : {}),
       capacity: capacity ?? null,
       allDay: allDay ?? false,
       visibility: visibility ?? 'public',

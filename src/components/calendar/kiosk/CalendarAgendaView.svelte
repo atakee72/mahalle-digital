@@ -14,7 +14,7 @@
   import { isLiveNow } from '../../../lib/calendar/eventTime';
   import { groupAgenda } from '../../../lib/calendar/agendaGroups';
   import { now } from '../../../lib/calendar/nowTicker';
-  import { CATEGORIES } from '../../../lib/calendar/categories';
+  import { CATEGORIES, eventCategories, splitFill } from '../../../lib/calendar/categories';
   import { t, locale } from '../../../lib/kiosk-i18n';
   import type { Event as EventDoc, EventCategory } from '../../../types';
 
@@ -125,14 +125,14 @@
             <div class="flex flex-col gap-3">
               <!-- Still running from an earlier day: one slim line each (opens the event). -->
               {#each g.running as ev (String(ev._id))}
-                {@const runStyle = CATEGORIES[(ev.category ?? 'kiez') as EventCategory]}
+                {@const runStyle = CATEGORIES[eventCategories(ev)[0]]}
                 <button
                   type="button"
                   data-agenda-running
                   onclick={() => onPickEvent?.(ev)}
                   class={`w-full min-h-[40px] text-left bg-paper border-[1.5px] border-dashed ${runStyle.borderClass} rounded-md px-3 py-1.5 flex items-center gap-2 hover:bg-paper-warm transition-colors ${ev.moderationStatus === 'pending' || ev.moderationStatus === 'rejected' ? 'opacity-60' : ''}`}
                 >
-                  <span class={`shrink-0 w-2 h-2 rounded-[2px] ${runStyle.bgClass}`} aria-hidden="true"></span>
+                  <span class="shrink-0 w-2 h-2 rounded-[2px]" style={`background: ${splitFill(eventCategories(ev))}`} aria-hidden="true"></span>
                   <span class="shrink-0 font-dmmono text-[10px] uppercase tracking-[0.08em] text-ink-mute">
                     {ev.allDay ? $t['cal.allDay'] : $t['cal.agenda.ongoing']}
                   </span>
@@ -142,7 +142,7 @@
               {/each}
               {#each g.events as ev (String(ev._id))}
                 {@const eventId = String(ev._id)}
-                {@const catStyle = CATEGORIES[(ev.category ?? 'kiez') as EventCategory]}
+                {@const catStyle = CATEGORIES[eventCategories(ev)[0]]}
                 <div
                   class={`bg-paper border-[1.5px] ${catStyle.borderClass} rounded-md shadow-sm overflow-hidden`}
                 >
