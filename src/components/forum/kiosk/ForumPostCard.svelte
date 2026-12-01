@@ -49,7 +49,8 @@
     isOfficial = false,
     slotFill = false,
     readHref = null,
-    attached = false
+    attached = false,
+    wide = false
   } = $props<{
     topic: {
       _id: string;
@@ -82,6 +83,11 @@
      *  together fit one normal grid slot instead of ~1.5x it — the
      *  card still fills the slot via `h-full` on the flex parent. */
     slotFill?: boolean;
+    /** The forum index's wide lead card (two grid columns from lg up).
+     *  With a picture it sits LEFT of the text at full card height, so
+     *  it is not cut to a thin band; title and excerpt get more room.
+     *  Below lg the card is the normal one. */
+    wide?: boolean;
     /** When the card is NOT wrapped in an outer <a> (the pinned-official
      *  accordion), pass the detail URL here and the "→ read" CTA renders
      *  as the one real link on the card. Null (default) keeps the CTA a
@@ -223,9 +229,17 @@
 
   const padding = $derived(featured ? 'px-6 py-5' : 'px-5 py-4');
   const titleSize = $derived(
-    featured ? 'text-2xl md:text-[28px]' : 'text-[16.5px] md:text-[17px]'
+    featured
+      ? 'text-2xl md:text-[28px]'
+      : wide
+      ? 'text-[16.5px] md:text-[17px] lg:text-[22px]'
+      : 'text-[16.5px] md:text-[17px]'
   );
-  const bodySize = $derived(featured ? 'text-[14px]' : 'text-[12.5px]');
+  const bodySize = $derived(
+    featured ? 'text-[14px]' : wide ? 'text-[12.5px] lg:text-[13.5px]' : 'text-[12.5px]'
+  );
+  const bodyClamp = $derived(wide ? 'line-clamp-3 lg:line-clamp-6' : 'line-clamp-3');
+  const wideSplit = $derived(wide && !!heroImage);
   const imageHeight = $derived(
     featured ? 'h-[180px] md:h-[220px]' : 'h-[100px] md:h-[140px]'
   );
@@ -254,7 +268,28 @@
     </div>
   {/if}
 
-  <div class={padding}>
+  <!-- Wide lead card with a picture: from lg up the picture is a column
+       of its own on the left (full card height), the text sits right. -->
+  <div class={wideSplit ? 'lg:flex lg:flex-1 lg:min-h-0' : 'contents'}>
+  {#if wideSplit}
+    <div
+      data-lead-image
+      class="hidden lg:block relative shrink-0 lg:w-[46%] border-r-[1.5px] border-ink overflow-hidden"
+    >
+      <img
+        src={heroImage}
+        alt={topic.title}
+        class="absolute inset-0 w-full h-full object-cover"
+        loading="lazy"
+      />
+      <div
+        class="pointer-events-none absolute inset-0"
+        style="background: repeating-linear-gradient(0deg, transparent 0 4px, rgba(0,0,0,0.04) 4px 5px);"
+        aria-hidden="true"
+      ></div>
+    </div>
+  {/if}
+  <div class={`${padding} ${wideSplit ? 'lg:flex-1 lg:min-w-0' : ''}`}>
     <!-- Top row: author byline (left) · type chip / status badge (right) -->
     <div class="flex items-start justify-between gap-3 mb-2.5">
       <div class="flex items-center gap-2 min-w-0">
@@ -331,7 +366,7 @@
     </div>
 
     {#if heroImage}
-      <div class={`relative mb-3 rounded-md border-[1.5px] border-ink overflow-hidden ${imageHeight}`}>
+      <div class={`relative mb-3 rounded-md border-[1.5px] border-ink overflow-hidden ${imageHeight} ${wideSplit ? 'lg:hidden' : ''}`}>
         <img
           src={heroImage}
           alt={topic.title}
@@ -354,7 +389,7 @@
     </h3>
 
     {#if body}
-      <p class={`${bodyFontClass} ${bodyToneClass} leading-[1.5] mb-3.5 line-clamp-3 ${bodySize}`}>
+      <p class={`${bodyFontClass} ${bodyToneClass} leading-[1.5] mb-3.5 ${bodyClamp} ${bodySize}`}>
         {body}
       </p>
     {/if}
@@ -393,5 +428,6 @@
         <span class="flex items-center gap-1">→ {$t['card.cta.read']}</span>
       {/if}
     </div>
+  </div>
   </div>
 </article>

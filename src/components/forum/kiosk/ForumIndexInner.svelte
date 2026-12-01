@@ -605,6 +605,23 @@
     const age = liveTick - new Date(topic.date).getTime();
     return age >= 0 && age < LIVE_MS;
   }
+  // The first card takes TWO desktop slots while it is the wide lead (or the
+  // two-card celebration), so a page of 12 would end on a row with one card.
+  // While more can be loaded, the last card of the page waits on desktop
+  // (lg:hidden) and comes with the next page; the last page shows everything.
+  const hideTailOnLg = $derived.by(() => {
+    if (!feedHasMore || visibleRest.length < 2) return false;
+    const first = visibleRest[0];
+    return (
+      isJustPosted(first) ||
+      isWideLead({
+        index: 0,
+        date: first.date,
+        now: Math.max(liveTick, pageMountedAt),
+        ownStatus: ownStatusFor(first)
+      })
+    );
+  });
   const hasJustPosted = $derived(filteredRest.some((tt: any) => isJustPosted(tt)));
 
   // Footer mode follows the same precedence as the grid branches.
@@ -820,6 +837,7 @@
       {#each visibleRest as topic, i (topic._id)}
         {@const status = ownStatusFor(topic)}
         {@const justPosted = isJustPosted(topic)}
+        {@const tailCls = hideTailOnLg && i === visibleRest.length - 1 ? 'lg:hidden' : ''}
         {@const wideLead = isWideLead({
           index: i,
           date: topic.date,
@@ -859,7 +877,7 @@
           </div>
         {:else if status === 'pending'}
           <div
-            class="h-full flex flex-col p-1 rounded-lg border-2 border-dashed border-warn"
+            class={`h-full flex flex-col p-1 rounded-lg border-2 border-dashed border-warn ${tailCls}`}
           >
             <div class="shrink-0 px-2 pt-1.5 pb-2">
               <OwnStatusBanner state="pending" compact />
@@ -882,7 +900,7 @@
           </div>
         {:else if status === 'rejected'}
           <div
-            class="h-full flex flex-col p-1 rounded-lg border-2 border-dashed border-danger"
+            class={`h-full flex flex-col p-1 rounded-lg border-2 border-dashed border-danger ${tailCls}`}
           >
             <div class="shrink-0 px-2 pt-1.5 pb-2">
               <OwnStatusBanner state="rejected" reason={topic.rejectionReason} compact />
@@ -905,7 +923,7 @@
           </div>
         {:else if status === 'reported'}
           <div
-            class="h-full flex flex-col p-1 rounded-lg border-2 border-dashed border-plum"
+            class={`h-full flex flex-col p-1 rounded-lg border-2 border-dashed border-plum ${tailCls}`}
           >
             <div class="shrink-0 px-2 pt-1.5 pb-2">
               <OwnStatusBanner state="reported" compact />
@@ -932,10 +950,11 @@
           <a
             href={detailHref(topic)}
             data-feed-lead={wideLead ? '' : undefined}
-            class={`block focus:outline-none focus:ring-2 focus:ring-ink rounded-lg ${wideLead ? 'lg:col-span-2' : ''}`}
+            class={`block focus:outline-none focus:ring-2 focus:ring-ink rounded-lg ${wideLead ? 'lg:col-span-2' : ''} ${tailCls}`}
           >
             <ForumPostCard
               {topic}
+              wide={wideLead}
               kind={topic.kind ?? 'discussion'}
               isOfficial={topic.isOfficial === true}
               team={topic.author?.role === 'admin'}
