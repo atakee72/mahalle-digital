@@ -34,6 +34,7 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { t, locale } from '../../../lib/kiosk-i18n';
   import { relTime } from '../../../lib/relTime';
+  import { isWideLead } from '../../../lib/forum/feedLead';
   import { parseIndexState, serializeIndexState } from '../../../lib/forum/indexUrlState';
   import { shortDayMonth } from '../../../lib/forum/dateline';
   import { online } from '../../../lib/onlineStore';
@@ -816,16 +817,25 @@
            banner takes its natural height and the card (slotFill → no 340px
            floor) flexes into the rest, so the cell fills one normal grid slot
            instead of stacking two full-height cards and inflating the row. -->
-      {#each visibleRest as topic (topic._id)}
+      {#each visibleRest as topic, i (topic._id)}
         {@const status = ownStatusFor(topic)}
         {@const justPosted = isJustPosted(topic)}
+        {@const wideLead = isWideLead({
+          index: i,
+          date: topic.date,
+          now: Math.max(liveTick, pageMountedAt),
+          ownStatus: status
+        })}
         {#if justPosted}
-          <!-- ✓ DEIN POST celebration — full-width slide-in + green pill.
+          <!-- ✓ DEIN POST celebration — slide-in + green pill, two cards
+               wide from md up (the full row on tablets; on desktop the
+               same width the newest post keeps afterwards, so nothing
+               jumps when the pill leaves — owner, 2026-12-01).
                Wins over the moderation status banner for the 6 s window
                after submit; falls through to the normal status branch
                once the celebration tick clears. -->
           <div
-            class="md:col-span-2 lg:col-span-3 relative k-slide-in"
+            class="md:col-span-2 relative k-slide-in"
           >
             <span
               class="absolute -top-2 left-3 z-[2] px-2.5 py-0.5 rounded-full bg-success text-paper font-dmmono text-[9.5px] tracking-[0.1em] uppercase border border-ink"
@@ -917,9 +927,12 @@
             </a>
           </div>
         {:else}
+          <!-- The newest post of the list is two cards wide on desktop
+               while it is younger than two days (isWideLead, tested). -->
           <a
             href={detailHref(topic)}
-            class="block focus:outline-none focus:ring-2 focus:ring-ink rounded-lg"
+            data-feed-lead={wideLead ? '' : undefined}
+            class={`block focus:outline-none focus:ring-2 focus:ring-ink rounded-lg ${wideLead ? 'lg:col-span-2' : ''}`}
           >
             <ForumPostCard
               {topic}
