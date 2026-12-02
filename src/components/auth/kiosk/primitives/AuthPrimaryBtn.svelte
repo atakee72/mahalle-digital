@@ -33,7 +33,7 @@
   disabled={disabled || loading}
   {onclick}
   class="auth-primary-btn font-bricolage"
-  style="position:relative; width:100%; display:flex; align-items:center; justify-content:center; gap:9px;
+  style="position:relative; width:100%; {ladybird ? 'margin-top:14px;' : ''} display:flex; align-items:center; justify-content:center; gap:9px;
          background:{disabled ? 'var(--k-ink-mute)' : 'var(--k-ink)'}; color:var(--k-paper);
          font-size:15px; font-weight:700; padding:13px 18px; border-radius:999px;
          border:1.5px solid var(--k-ink);
