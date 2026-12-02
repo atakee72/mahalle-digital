@@ -75,7 +75,7 @@ export function idleTwitch(svg: Element | null, minMs = 6000, maxMs = 10000): ()
 export function buttonWalk(svg: SVGSVGElement | null, host: HTMLElement | null): () => void {
   if (!canAnimate(svg) || !host) return () => {};
   const SPEED = 26; // px per second
-  const TURN_MS = 520;
+  const TURN_MS = 640;
   const at = (x: number, dir: 1 | -1) => `translate(${x.toFixed(1)}px, -89.3%) scaleX(${dir})`;
   let stopped = false;
   let timer: ReturnType<typeof setTimeout>;
@@ -100,6 +100,31 @@ export function buttonWalk(svg: SVGSVGElement | null, host: HTMLElement | null):
     });
   };
 
+  // Turning on the spot: the side view narrows and fades, a front (or back) view takes over
+  // for the middle, then the side view opens again facing the other way. A plain mirror flip
+  // went through an edge-on view — „thin like paper" (owner, 2026-12-02).
+  const part = (el: Element, frames: Keyframe[], easing: string) =>
+    el.animate(frames, { duration: TURN_MS / 2, easing, fill: 'forwards' }).finished;
+  async function turn(x: number, to: 1 | -1, pose: 'front' | 'back') {
+    const side = svg!.querySelector('[data-side]');
+    const face = svg!.querySelector(`[data-pose="${pose}"]`);
+    if (!side || !face) { await move([at(x, to === 1 ? -1 : 1), at(x, to)], TURN_MS, 'ease-in-out'); return; }
+    const narrow = { transform: 'scaleX(0.4)', opacity: 0 };
+    const mid = { transform: 'scaleX(0.62)', opacity: 1, offset: 0.55 };
+    const wide = { transform: 'scaleX(1)', opacity: 1 };
+    const small = { transform: 'scaleX(0.66)', opacity: 0 };
+    const smallHold = { transform: 'scaleX(0.66)', opacity: 0, offset: 0.4 };
+    await Promise.all([part(side, [wide, mid, narrow], 'ease-in'), part(face, [small, smallHold, wide], 'ease-out')]);
+    await move([at(x, to), at(x, to)], 1);
+    await sleep(140);
+    await Promise.all([
+      part(side, [narrow, { ...mid, offset: 0.45 }, wide], 'ease-out'),
+      part(face, [wide, { ...smallHold, offset: 0.6 }, small], 'ease-in'),
+    ]);
+    side.getAnimations().forEach((a) => a.cancel());
+    face.getAnimations().forEach((a) => a.cancel());
+  }
+
   async function outing() {
     const room = host!.clientWidth - svg!.getBoundingClientRect().width - 2 * 30;
     if (room < 40) return;
@@ -110,16 +135,12 @@ export function buttonWalk(svg: SVGSVGElement | null, host: HTMLElement | null):
     await sleep(350);
     twitchAntennae(svg);
     await sleep(1200);
-    // The turn is a slow flip with the legs already stepping, so it reads as turning on the
-    // spot and not as a jump (owner: „make the turn around smooth").
+    await turn(d, -1, 'front');
     legs(true);
-    await move([at(d, 1), at(d, -1)], TURN_MS, 'ease-in-out');
     await move([at(d, -1), at(0, -1)], (d / SPEED) * 1000);
     legs(false);
     await sleep(250);
-    legs(true);
-    await move([at(0, -1), at(0, 1)], TURN_MS, 'ease-in-out');
-    legs(false);
+    await turn(0, 1, 'back');
   }
 
   async function loop() {
@@ -129,7 +150,7 @@ export function buttonWalk(svg: SVGSVGElement | null, host: HTMLElement | null):
       if (quiet && !document.hidden && !host!.matches(':disabled')) {
         try { await outing(); } catch { /* cancelled */ }
         legs(false);
-        svg!.getAnimations().forEach((a) => a.cancel());
+        svg!.getAnimations({ subtree: true }).forEach((a) => a.cancel());
       }
       if (stopped) break;
       await sleep(between(9000, 14000));
@@ -142,6 +163,6 @@ export function buttonWalk(svg: SVGSVGElement | null, host: HTMLElement | null):
     clearTimeout(timer);
     document.removeEventListener('keydown', onKey, true);
     legs(false);
-    svg.getAnimations().forEach((a) => a.cancel());
+    svg.getAnimations({ subtree: true }).forEach((a) => a.cancel());
   };
 }
