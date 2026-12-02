@@ -75,7 +75,7 @@ export function idleTwitch(svg: Element | null, minMs = 6000, maxMs = 10000): ()
 export function buttonWalk(svg: SVGSVGElement | null, host: HTMLElement | null): () => void {
   if (!canAnimate(svg) || !host) return () => {};
   const SPEED = 26; // px per second
-  const TURN_MS = 640;
+  const TURN_MS = 760;
   const at = (x: number, dir: 1 | -1) => `translate(${x.toFixed(1)}px, -89.3%) scaleX(${dir})`;
   let stopped = false;
   let timer: ReturnType<typeof setTimeout>;
@@ -100,29 +100,25 @@ export function buttonWalk(svg: SVGSVGElement | null, host: HTMLElement | null):
     });
   };
 
-  // Turning on the spot: the side view narrows and fades, a front (or back) view takes over
-  // for the middle, then the side view opens again facing the other way. A plain mirror flip
-  // went through an edge-on view — „thin like paper" (owner, 2026-12-02).
-  const part = (el: Element, frames: Keyframe[], easing: string) =>
-    el.animate(frames, { duration: TURN_MS / 2, easing, fill: 'forwards' }).finished;
+  // Turning on the spot, as ONE continuous motion: the side view narrows, a front (or back)
+  // view fades over it for the middle, and the side view opens again facing the other way.
+  // The side group itself goes from scaleX(1) to scaleX(-1) around the drawing's middle, which
+  // is exactly what flipping the whole svg does — so at the end the svg takes over the new
+  // direction and the group animations are dropped in the same frame, without a jump. A plain
+  // mirror flip went through an edge-on view — „thin like paper" (owner, 2026-12-02).
   async function turn(x: number, to: 1 | -1, pose: 'front' | 'back') {
+    const from = to === 1 ? -1 : 1;
     const side = svg!.querySelector('[data-side]');
     const face = svg!.querySelector(`[data-pose="${pose}"]`);
-    if (!side || !face) { await move([at(x, to === 1 ? -1 : 1), at(x, to)], TURN_MS, 'ease-in-out'); return; }
-    const narrow = { transform: 'scaleX(0.4)', opacity: 0 };
-    const mid = { transform: 'scaleX(0.62)', opacity: 1, offset: 0.55 };
-    const wide = { transform: 'scaleX(1)', opacity: 1 };
-    const small = { transform: 'scaleX(0.66)', opacity: 0 };
-    const smallHold = { transform: 'scaleX(0.66)', opacity: 0, offset: 0.4 };
-    await Promise.all([part(side, [wide, mid, narrow], 'ease-in'), part(face, [small, smallHold, wide], 'ease-out')]);
-    await move([at(x, to), at(x, to)], 1);
-    await sleep(140);
-    await Promise.all([
-      part(side, [narrow, { ...mid, offset: 0.45 }, wide], 'ease-out'),
-      part(face, [wide, { ...smallHold, offset: 0.6 }, small], 'ease-in'),
-    ]);
-    side.getAnimations().forEach((a) => a.cancel());
-    face.getAnimations().forEach((a) => a.cancel());
+    if (!side || !face) { await move([at(x, from), at(x, to)], TURN_MS, 'ease-in-out'); return; }
+    const sx = (v: number, opacity: number, offset: number) => ({ transform: `scaleX(${v})`, opacity, offset });
+    const opts = { duration: TURN_MS, easing: 'ease-in-out', fill: 'forwards' } as const;
+    const a = side.animate([sx(1, 1, 0), sx(0.55, 1, 0.3), sx(0.3, 0, 0.44), sx(-0.3, 0, 0.56), sx(-0.55, 1, 0.7), sx(-1, 1, 1)], opts);
+    const b = face.animate([sx(0.6, 0, 0), sx(0.62, 0, 0.26), sx(0.9, 1, 0.42), sx(1, 1, 0.5), sx(0.9, 1, 0.58), sx(0.62, 0, 0.74), sx(0.6, 0, 1)], opts);
+    await Promise.all([a.finished, b.finished]);
+    svg!.animate([{ transform: at(x, to) }, { transform: at(x, to) }], { duration: 1, fill: 'forwards' });
+    a.cancel();
+    b.cancel();
   }
 
   async function outing() {
@@ -135,12 +131,15 @@ export function buttonWalk(svg: SVGSVGElement | null, host: HTMLElement | null):
     await sleep(350);
     twitchAntennae(svg);
     await sleep(1200);
-    await turn(d, -1, 'front');
     legs(true);
+    await turn(d, -1, 'front');
     await move([at(d, -1), at(0, -1)], (d / SPEED) * 1000);
-    legs(false);
-    await sleep(250);
     await turn(0, 1, 'back');
+    legs(false);
+    // home again: one more feel-around before it stands still
+    await sleep(350);
+    twitchAntennae(svg);
+    await sleep(900);
   }
 
   async function loop() {
