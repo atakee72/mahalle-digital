@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
+  import { buttonWalk, twitchAntennae } from '../../../../lib/ladybird/motion';
   let {
     loading = false,
     disabled = false,
@@ -16,9 +17,18 @@
     ladybird?: boolean;
     children?: Snippet;
   } = $props();
+
+  // The beetle goes for a short walk along the top edge now and then, stops, feels around and
+  // comes back (owner, 2026-12-02); rules in `buttonWalk()`. The mouse on the button makes it
+  // feel around once.
+  let btnEl = $state<HTMLButtonElement | null>(null);
+  let bugEl = $state<SVGSVGElement | null>(null);
+  onMount(() => (ladybird ? buttonWalk(bugEl, btnEl) : undefined));
 </script>
 
 <button
+  bind:this={btnEl}
+  onpointerenter={(e) => { if (ladybird && e.pointerType === 'mouse') twitchAntennae(bugEl); }}
   {type}
   disabled={disabled || loading}
   {onclick}
@@ -36,7 +46,7 @@
   {@render children?.()}
   {#if ladybird}
     <!-- inline styles only: this component is reached through other islands (orphaned-stylesheet trap) -->
-    <svg data-btn-bug aria-hidden="true" viewBox="-7.5 -9.5 21 14" style="position:absolute; width:30px; height:auto; left:30px; top:0; overflow:visible; pointer-events:none; color:var(--k-ink); transform:translate(0, -89.3%);"><path d="M-3,0 L-5,2.5 M0,0.5 L0,3 M3,0 L5,2.5 M6,-3.5 Q9,-8 10,-8 M7,-2.5 Q11,-5 12,-4.5" fill="none" stroke="currentColor" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" /><circle cx="6.2" cy="-2" r="2.6" fill="currentColor" /><path d="M-6,0 A6,5 0 0 1 6,0 Z" fill="#DB472D" stroke="currentColor" stroke-width="0.75" stroke-linejoin="round" /><path d="M0,0 L0,-5" fill="none" stroke="currentColor" stroke-width="0.7" stroke-linecap="round" /><g fill="currentColor"><circle cx="-3" cy="-2" r="0.95" /><circle cx="2.6" cy="-2.8" r="0.95" /><circle cx="3.3" cy="-0.8" r="0.7" /></g></svg>
+    <svg bind:this={bugEl} data-btn-bug aria-hidden="true" viewBox="-7.5 -9.5 21 14" style="position:absolute; width:30px; height:auto; left:30px; top:0; overflow:visible; pointer-events:none; color:var(--k-ink); transform:translate(0, -89.3%);"><g fill="none" stroke="currentColor" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"><path data-leg d="M-3,0 L-5,2.5" style="transform-origin: -3px 0px;" /><path data-leg d="M0,0.5 L0,3" style="transform-origin: 0px 0.5px;" /><path data-leg d="M3,0 L5,2.5" style="transform-origin: 3px 0px;" /><path data-ant d="M6,-3.5 Q9,-8 10,-8" style="transform-origin: 6px -3.5px;" /><path data-ant d="M7,-2.5 Q11,-5 12,-4.5" style="transform-origin: 7px -2.5px;" /></g><circle cx="6.2" cy="-2" r="2.6" fill="currentColor" /><path d="M-6,0 A6,5 0 0 1 6,0 Z" fill="#DB472D" stroke="currentColor" stroke-width="0.75" stroke-linejoin="round" /><path d="M0,0 L0,-5" fill="none" stroke="currentColor" stroke-width="0.7" stroke-linecap="round" /><g fill="currentColor"><circle cx="-3" cy="-2" r="0.95" /><circle cx="2.6" cy="-2.8" r="0.95" /><circle cx="3.3" cy="-0.8" r="0.7" /></g></svg>
   {/if}
 </button>
 

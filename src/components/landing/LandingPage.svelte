@@ -4,6 +4,7 @@
   // locale toggle, the date line and the Schaufenster strip's rAF drive
   // (pause/resume, wrap). Pulse is pure CSS.
   import { onMount } from 'svelte';
+  import { idleTwitch, twitchAntennae } from '../../lib/ladybird/motion';
   import { advance, activeIndex } from '../../lib/landing/loop';
   import { t, tStr, locale, setLocale } from '../../lib/kiosk-i18n';
   import type { LandingData } from '../../lib/landing';
@@ -174,6 +175,11 @@
     if (period > 0) copies = Math.max(2, Math.ceil((trackEl.clientWidth + 100) / period) + 1);
   }
 
+  // The beetle on the wordmark's M feels around with its antennae every 6–10 s and when the mouse
+  // is on the M (owner, 2026-12-02). The other beetles on this page stay still.
+  let wordmarkM = $state<HTMLElement | null>(null);
+  onMount(() => idleTwitch(wordmarkM?.querySelector('svg') ?? null));
+
   onMount(() => {
     fitCopies();
     const ro = trackEl ? new ResizeObserver(fitCopies) : null;
@@ -246,7 +252,11 @@
         <path d="M-6,0 A6,5 0 0 1 6,0 Z" />
       </g>
     {/if}
-    <path d="M-3,0 L-5,2.5 M0,0.5 L0,3 M3,0 L5,2.5 M6,-3.5 Q9,-8 10,-8 M7,-2.5 Q11,-5 12,-4.5" fill="none" stroke="currentColor" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" />
+    <g fill="none" stroke="currentColor" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-3,0 L-5,2.5 M0,0.5 L0,3 M3,0 L5,2.5" />
+      <!-- the antennae are separate so the beetle on the M can feel around (motion.ts) -->
+      <path data-ant d="M6,-3.5 Q9,-8 10,-8" style="transform-origin: 6px -3.5px;" /><path data-ant d="M7,-2.5 Q11,-5 12,-4.5" style="transform-origin: 7px -2.5px;" />
+    </g>
     <circle cx="6.2" cy="-2" r="2.6" fill="currentColor" />
     <path d="M-6,0 A6,5 0 0 1 6,0 Z" fill="#DB472D" stroke="currentColor" stroke-width="0.75" stroke-linejoin="round" />
     <path d="M0,0 L0,-5" fill="none" stroke="currentColor" stroke-width="0.7" stroke-linecap="round" />
@@ -740,7 +750,7 @@
 
   <!-- masthead -->
   <header class="lnd-masthead">
-    <h1 class="font-bricolage"><span class="lnd-m">M{@render ladybird('lnd-bug-m', false, null)}</span><span class="font-instrument lnd-a">a</span>halle</h1>
+    <h1 class="font-bricolage"><span class="lnd-m" bind:this={wordmarkM} onpointerenter={() => twitchAntennae(wordmarkM?.querySelector('svg') ?? null)} role="presentation">M{@render ladybird('lnd-bug-m', false, null)}</span><span class="font-instrument lnd-a">a</span>halle</h1>
     <p class="font-instrument lnd-manifest">{$t['lnd.manifest']}</p>
   </header>
   <div class="lnd-rule"><div class="lnd-rule-thick"></div><div class="lnd-rule-thin"></div></div>

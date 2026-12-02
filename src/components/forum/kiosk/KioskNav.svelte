@@ -22,6 +22,7 @@
   import SearchModal from '../../search/SearchModal.svelte';
   import { navigate } from 'astro:transitions/client';
   import { untrack, onMount } from 'svelte';
+  import { flexWings } from '../../../lib/ladybird/motion';
   import { NO_NEWS, type SectionNews, type VisitSection } from '../../../lib/visits/visitRules';
   import { syncLocale } from '../../../lib/localeSync';
   import { initialMastState, nextMastState, MAST_HIDE_QUERY } from '../../../lib/nav/hideOnScroll';
@@ -129,36 +130,13 @@
   let headerEl = $state<HTMLElement | null>(null);
 
   // ─── Logo beetle: wing flex (2026-12-02) ─────────────────────────────
-  // Both wing cases swing up, hold with a slight sway and close again (2.4 s). Plays once after a
-  // real load and again when the pointer enters the logo; never under reduced motion. Web
-  // Animations API, so no CSS has to reach this island's markup. The two parts each exist twice
-  // (paper halo + drawing), hence querySelectorAll.
+  // Plays once after a real load and again when the mouse enters the logo; never under reduced
+  // motion. The motion itself is `flexWings()` in src/lib/ladybird/motion.ts.
   let logoBugEl = $state<SVGSVGElement | null>(null);
-  let wingsBusy = false;
-  const WING_MS = 2400;
-  const WING_FRAMES: Record<string, Array<[number, number]>> = {
-    near: [[0, 0], [0.13, 50], [0.19, 42], [0.45, 46], [0.7, 42], [0.88, -3], [1, 0]],
-    far: [[0, 0], [0.14, 76], [0.2, 66], [0.45, 71], [0.7, 66], [0.86, 0], [1, 0]],
-  };
-  function flexWings(delay = 0) {
-    const svg = logoBugEl;
-    if (!svg || wingsBusy || typeof svg.animate !== 'function') return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    wingsBusy = true;
-    for (const [part, frames] of Object.entries(WING_FRAMES)) {
-      svg.querySelectorAll<SVGGElement>(`[data-wing="${part}"]`).forEach((g) => {
-        g.animate(
-          frames.map(([offset, deg]) => ({ offset, transform: `rotate(${deg}deg)` })),
-          { duration: WING_MS, delay, easing: 'ease-in-out', fill: 'backwards' },
-        );
-      });
-    }
-    setTimeout(() => (wingsBusy = false), delay + WING_MS);
-  }
   onMount(() => {
     if (wingsShownOnLoad) return;
     wingsShownOnLoad = true;
-    flexWings(600);
+    flexWings(logoBugEl, 600);
   });
   let mastHidden = $state(false);
   let mastH = $state(0);
@@ -322,7 +300,7 @@
        push the row height. -->
   <div class="max-w-7xl mx-auto px-4 md:px-8 py-2 lg:py-3 flex items-center justify-between gap-4">
     <!-- Brand: wine disc + wordmark + place tagline below -->
-    <a href="/" class="flex items-center gap-3 group shrink-0 kiosk-tap" onpointerenter={(e) => { if (e.pointerType === 'mouse') flexWings(); }}>
+    <a href="/" class="flex items-center gap-3 group shrink-0 kiosk-tap" onpointerenter={(e) => { if (e.pointerType === 'mouse') flexWings(logoBugEl); }}>
       <span
         class="relative w-9 h-9 lg:w-10 lg:h-10 rounded-full bg-wine text-paper flex items-center justify-center font-bricolage font-bold text-xl leading-none group-hover:scale-105 transition-transform duration-[180ms] ease-out"
         style="box-shadow: var(--k-bar-disc-ring), inset 0 -0.25px 0 1.75px var(--k-wine), inset 0 0 0 2px var(--k-ink);"
