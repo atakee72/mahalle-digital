@@ -152,7 +152,16 @@ export function buttonWalk(svg: SVGSVGElement | null, host: HTMLElement | null):
         svg!.getAnimations({ subtree: true }).forEach((a) => a.cancel());
       }
       if (stopped) break;
-      await sleep(between(9000, 14000));
+      // the long stand between two walks: one or two feel-arounds, so it never looks frozen
+      const wait = between(9000, 14000);
+      const stops = Math.random() < 0.5 ? [0.4] : [0.3, 0.68];
+      let done = 0;
+      for (const at of stops) {
+        await sleep(wait * (at - done));
+        done = at;
+        if (!document.hidden && Date.now() - lastKey > 5000) twitchAntennae(svg);
+      }
+      await sleep(wait * (1 - done));
     }
   }
   void loop();
