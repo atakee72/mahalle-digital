@@ -75,6 +75,7 @@ export function idleTwitch(svg: Element | null, minMs = 6000, maxMs = 10000): ()
 export function buttonWalk(svg: SVGSVGElement | null, host: HTMLElement | null): () => void {
   if (!canAnimate(svg) || !host) return () => {};
   const SPEED = 26; // px per second
+  const TURN_MS = 520;
   const at = (x: number, dir: 1 | -1) => `translate(${x.toFixed(1)}px, -89.3%) scaleX(${dir})`;
   let stopped = false;
   let timer: ReturnType<typeof setTimeout>;
@@ -109,12 +110,16 @@ export function buttonWalk(svg: SVGSVGElement | null, host: HTMLElement | null):
     await sleep(350);
     twitchAntennae(svg);
     await sleep(1200);
-    await move([at(d, 1), at(d, -1)], 180, 'ease-in-out');
+    // The turn is a slow flip with the legs already stepping, so it reads as turning on the
+    // spot and not as a jump (owner: „make the turn around smooth").
     legs(true);
+    await move([at(d, 1), at(d, -1)], TURN_MS, 'ease-in-out');
     await move([at(d, -1), at(0, -1)], (d / SPEED) * 1000);
     legs(false);
     await sleep(250);
-    await move([at(0, -1), at(0, 1)], 180, 'ease-in-out');
+    legs(true);
+    await move([at(0, -1), at(0, 1)], TURN_MS, 'ease-in-out');
+    legs(false);
   }
 
   async function loop() {
