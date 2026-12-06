@@ -28,6 +28,8 @@
     compact = false,
     pending = false,
     collapsible = false,
+    open = false,
+    onToggle,
     onEdit,
     onUnpin,
     onRepin,
@@ -38,6 +40,9 @@
     pending?: boolean;
     /** Archive rows: only the head shows, a click opens text + actions (2026-11-29). */
     collapsible?: boolean;
+    /** Which archive row is open is the parent's knowledge: opening one closes the other (2026-12-06). */
+    open?: boolean;
+    onToggle?: (item: any) => void;
     onEdit: (item: any) => void;
     onUnpin: (item: any) => void;
     onRepin: (item: any) => void;
@@ -51,7 +56,6 @@
   const inkTreatment = $derived(pending || pinned);
 
   // A folded row is an archive card only; pinned and pending cards always show everything.
-  let open = $state(false);
   const folds = $derived(collapsible && !inkTreatment);
   const showBody = $derived(!folds || open);
   const bodyId = $derived('ann-body-' + item._id);
@@ -155,7 +159,7 @@
           data-ann-toggle
           aria-expanded={open}
           aria-controls={bodyId}
-          onclick={() => (open = !open)}
+          onclick={() => onToggle?.(item)}
           style="display: block; width: 100%; text-align: left; background: transparent; border: 0; padding: 0; color: inherit; cursor: pointer;"
         >
           {@render headRow()}

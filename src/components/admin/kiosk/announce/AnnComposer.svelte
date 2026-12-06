@@ -128,9 +128,9 @@
         oninput={onFieldInput}
         placeholder={$t['admin.ann.field.bodyPh']}
         rows="4"
-        use:autoGrow={{ value: body, maxVh: 0.6 }}
+        use:autoGrow={{ value: body, maxVh: 0.6, userResize: true }}
         class="font-bricolage"
-        style="{fieldStyle} resize: none; min-height: 84px; border: {body ? '1.5px solid var(--k-ink)' : '1px solid var(--k-rule)'};"
+        style="{fieldStyle} resize: vertical; min-height: 84px; border: {body ? '1.5px solid var(--k-ink)' : '1px solid var(--k-rule)'};"
       ></textarea>
     </div>
   </div>

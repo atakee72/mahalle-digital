@@ -13,6 +13,9 @@
   import { isPinned, fmtKickerDate, truncate, type AnnLang } from './annFormat';
   import { MAX_PINS, pickDisplaced } from '../../../../lib/announcements/pinRules';
   import AnnCard from './AnnCard.svelte';
+
+  // Archive accordion: one row open at a time, to spare room (owner, 2026-12-06).
+  let openArchiveId = $state<string | null>(null);
   import AnnComposer from './AnnComposer.svelte';
   import AdmModalShell from '../AdmModalShell.svelte';
   import AdmActionBtn from '../AdmActionBtn.svelte';
@@ -500,6 +503,8 @@
               <AnnCard
                 {item}
                 collapsible
+                open={openArchiveId === item._id}
+                onToggle={(it) => (openArchiveId = openArchiveId === it._id ? null : it._id)}
                 compact={compactCards}
                 onEdit={handleEditClick}
                 onUnpin={handleUnpin}
