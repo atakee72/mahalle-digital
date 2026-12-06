@@ -83,12 +83,16 @@ export default function KiezBriefEmail({ data, baseUrl, locale = 'de', web = fal
             frame, not inside the letter — „we wouldnt want to open a newsletter with a warning") */}
         <div>{VERIFY_PLACEHOLDER}</div>
         <Container style={containerStyle}>
-          {/* Masthead: the app's disc + wordmark on a rust band */}
+          {/* Masthead: the site's logo (wine disc, ladybird on its rim) + wordmark on a rust band.
+              A picture, because mail clients drop inline SVG: `public/icons/kiez-brief-logo.png`
+              (159×195, shown 53×65; the disc is 36 px and sits in the picture's vertical middle,
+              the beetle reaches above it). Made by `scratchpad/mail-logo/` from the masthead
+              drawing in KioskNav.svelte (2026-12-06; until then the teal app icon stood here). */}
           <Section style={mast}>
             <Row>
-              <Column style={{ width: '44px', verticalAlign: 'middle' }}>
+              <Column style={{ width: '58px', verticalAlign: 'middle' }}>
                 <Link href={url('/forum')} style={wordmarkLink}>
-                  <Img src={`${baseUrl}/icons/icon-192.png`} width="36" height="36" alt="Mahalle" style={{ borderRadius: '999px', border: `1.5px solid ${PAPER}` }} />
+                  <Img src={`${baseUrl}/icons/kiez-brief-logo.png`} width="53" height="65" alt="Mahalle" style={{ display: 'block', border: 0 }} />
                 </Link>
               </Column>
               <Column style={{ verticalAlign: 'middle' }}>
@@ -260,7 +264,7 @@ function EventCard({ e, href, locale }: { e: BriefEvent; href: string; locale: M
 const bodyStyle = { backgroundColor: PAPER, fontFamily: 'Georgia, serif', padding: '24px 12px' };
 const containerStyle = { backgroundColor: '#f7f0de', border: `1.5px solid ${INK}`, borderRadius: '12px', maxWidth: '520px', overflow: 'hidden' as const };
 const topLine = { color: '#7a7264', fontSize: '12px', textAlign: 'center' as const, margin: '0 0 10px' };
-const mast = { backgroundColor: RUST, padding: '14px 24px', borderBottom: `1.5px solid ${INK}` };
+const mast = { backgroundColor: RUST, padding: '4px 24px', borderBottom: `1.5px solid ${INK}` };
 const wordmark = { color: PAPER, fontFamily: 'Georgia, serif', fontSize: '22px', fontWeight: 800, letterSpacing: '-0.02em', margin: 0, lineHeight: '1.1' };
 const wordmarkLink = { color: PAPER, textDecoration: 'none' };
 const mastKicker = { color: PAPER, fontFamily: 'Menlo, Consolas, monospace', fontSize: '9px', letterSpacing: '0.14em', margin: '2px 0 0', opacity: 0.85 };

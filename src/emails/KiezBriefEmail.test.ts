@@ -56,7 +56,7 @@ test('the browser view with an empty base prints relative links only', async () 
   const out = await html({ web: true, baseUrl: '' });
   assert.match(out, /href="\/kiez-brief"[^>]*>← Alle Ausgaben</);
   assert.match(out, /href="\/topics\/p1\?utm_source=kiez-brief"/);
-  assert.match(out, /src="\/icons\/icon-192\.png"/);
+  assert.match(out, /src="\/icons\/kiez-brief-logo\.png"/);
   assert.doesNotMatch(out, /(href|src)="https?:/);
 });
 
@@ -109,7 +109,7 @@ test('the confirm-your-address placeholder sits once, under the top link and out
     assert.ok(out.includes(`<div>${VERIFY_PLACEHOLDER}</div>`));
     const at = out.indexOf(VERIFY_PLACEHOLDER);
     assert.ok(out.indexOf(top) < at, 'after the top link');
-    assert.ok(at < out.indexOf('icon-192.png'), 'before the masthead — not inside the letter');
+    assert.ok(at < out.indexOf('kiez-brief-logo.png'), 'before the masthead — not inside the letter');
   }
 });
 
