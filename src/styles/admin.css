@@ -152,3 +152,36 @@
   .adm-card-settle { opacity: 0; }
   .adm-strike-new { background: var(--k-danger, #a83245); }
 }
+
+/* Amtliches: arrange the pins (2026-12-07). Grip = drag on desktop, the
+   arrows work everywhere (a phone has no HTML drag). */
+.ann-order-btn,
+.ann-order-grip {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--k-ink);
+  border-radius: 999px;
+  background: var(--k-paper);
+  color: var(--k-ink);
+  font-size: 10px;
+  line-height: 1;
+}
+.ann-order-btn { cursor: pointer; }
+.ann-order-btn:disabled { opacity: 0.25; cursor: default; }
+@media (hover: hover) {
+  .ann-order-btn:not(:disabled):hover { background: var(--k-ink); color: var(--k-paper); }
+}
+.ann-order-grip {
+  border-style: dashed;
+  font-size: 15px;
+  cursor: grab;
+  user-select: none;
+}
+.ann-order-grip:active { cursor: grabbing; }
+/* no HTML drag on a touch screen: the grip shows from md up only */
+@media (max-width: 767px) {
+  .ann-order-grip { display: none; }
+}

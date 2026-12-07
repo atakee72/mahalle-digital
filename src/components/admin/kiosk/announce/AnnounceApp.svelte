@@ -11,7 +11,7 @@
   import { t, tStr, locale } from '../../../../lib/kiosk-i18n';
   import { showToast, showError } from '../../../../utils/toast';
   import { isPinned, fmtKickerDate, truncate, type AnnLang } from './annFormat';
-  import { MAX_PINS, pickDisplaced } from '../../../../lib/announcements/pinRules';
+  import { MAX_PINS, pickDisplaced, sortPins, movePin } from '../../../../lib/announcements/pinRules';
   import AnnCard from './AnnCard.svelte';
 
   // Archive accordion: one row open at a time, to spare room (owner, 2026-12-06).
@@ -90,14 +90,12 @@
     if (initialItems.length === 0) void loadItems();
   });
 
-  // Up to MAX_PINS pinned officials; newest pin first (pinnedUntil desc —
-  // fixed 7-day duration means a later expiry is a later pin).
-  const pinnedItems = $derived(
-    items
-      .filter((it) => isPinned(it))
-      .slice()
-      .sort((a, b) => new Date(b.pinnedUntil).getTime() - new Date(a.pinnedUntil).getTime())
-  );
+  // Up to MAX_PINS pinned officials, in the order members see them on the
+  // forum: the hand-set place (`pinOrder`) first, a pin without one on top
+  // (`sortPins`, 2026-12-07).
+  const pinnedItems = $derived(sortPins(items.filter((it) => isPinned(it))));
+  // Arranging is offered with two or more pins and never while one is still being posted.
+  const canArrange = $derived(pinnedItems.length > 1 && !pinnedItems.some((it) => it._pending));
   const archiveItems = $derived(items.filter((it) => !isPinned(it)));
   // The pin that would be displaced by a NEW pin right now (null = room).
   const nextDisplaced = $derived(pickDisplaced(pinnedItems));
@@ -319,6 +317,80 @@
     }
   }
 
+  // ── Arrange the pins (drag the grip, or the arrows) ─────────────────────
+  // Stores only the place: no pin end date moves, nobody is notified.
+  let dragId = $state<string | null>(null);
+  let dragOverId = $state<string | null>(null);
+  let ordering = $state(false);
+
+  async function applyOrder(ids: string[]) {
+    const current = pinnedItems.map((it) => String(it._id));
+    if (ordering || ids.join() === current.join()) return;
+    const prevItems = [...items];
+    ordering = true;
+    await withMove(() => {
+      items = items.map((it) => {
+        const i = ids.indexOf(String(it._id));
+        return i === -1 ? it : { ...it, pinOrder: i };
+      });
+    });
+    try {
+      const res = await fetch('/api/admin/announcements/order', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      showToast($t['admin.ann.toast.reordered'], { type: 'success' });
+    } catch {
+      await withMove(() => {
+        items = prevItems;
+      });
+      showError($t['admin.ann.toast.actionError']);
+      void refetch();
+    } finally {
+      ordering = false;
+    }
+  }
+
+  function moveBy(item: any, step: number) {
+    const ids = pinnedItems.map((it) => String(it._id));
+    void applyOrder(movePin(ids, String(item._id), ids.indexOf(String(item._id)) + step));
+  }
+
+  function handleDragStart(e: DragEvent, item: any) {
+    dragId = String(item._id);
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', dragId);
+      const row = (e.currentTarget as HTMLElement).closest('[data-ann-row]');
+      if (row) e.dataTransfer.setDragImage(row, 24, 24);
+    }
+  }
+
+  function handleDragOver(e: DragEvent, item: any) {
+    if (!dragId) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+    dragOverId = String(item._id);
+  }
+
+  function handleDrop(e: DragEvent, item: any) {
+    if (!dragId) return;
+    e.preventDefault();
+    const ids = pinnedItems.map((it) => String(it._id));
+    const moved = dragId;
+    dragId = null;
+    dragOverId = null;
+    void applyOrder(movePin(ids, moved, ids.indexOf(String(item._id))));
+  }
+
+  function handleDragEnd() {
+    dragId = null;
+    dragOverId = null;
+  }
+
   // ── Edit ─────────────────────────────────────────────────────────────────
   function handleEditClick(item: any) {
     editing = item;
@@ -477,17 +549,62 @@
         {#if pinnedItems.length > 0}
           <div class="font-dmmono text-[10px] text-ink-mute tracking-[0.12em] md:hidden">{$t['admin.ann.mobile.board']}</div>
           <div class="font-dmmono text-[10px] text-ink-mute tracking-[0.12em] hidden md:block">{$t['admin.ann.section.board']}</div>
-          {#each pinnedItems as pinned (pinned._id)}
-            <div style:view-transition-name={'ann-' + pinned._id}>
-              <AnnCard
-                item={pinned}
-                compact={compactCards}
-                pending={!!pinned._pending}
-                onEdit={handleEditClick}
-                onUnpin={handleUnpin}
-                onRepin={handleRepin}
-                onDelete={handleDeleteClick}
-              />
+          {#if canArrange}
+            <div class="font-dmmono text-[10px] text-ink-mute" style="margin-top: -6px;">{$t['admin.ann.order.hint']}</div>
+          {/if}
+          {#each pinnedItems as pinned, i (pinned._id)}
+            <!-- svelte-ignore a11y_no_static_element_interactions -->
+            <div
+              data-ann-row={pinned._id}
+              class="flex items-stretch gap-2"
+              style:view-transition-name={'ann-' + pinned._id}
+              style:opacity={dragId === String(pinned._id) ? 0.45 : 1}
+              style:outline={dragOverId === String(pinned._id) && dragId !== String(pinned._id) ? '2px dashed var(--k-accent)' : 'none'}
+              style:outline-offset="3px"
+              style:border-radius="var(--k-radius-lg)"
+              ondragover={(e) => handleDragOver(e, pinned)}
+              ondrop={(e) => handleDrop(e, pinned)}
+            >
+              {#if canArrange}
+                <div class="flex flex-col items-center justify-center gap-1 shrink-0" style="width: 30px;">
+                  <button
+                    type="button"
+                    class="ann-order-btn"
+                    aria-label={$t['admin.ann.order.up']}
+                    title={$t['admin.ann.order.up']}
+                    disabled={i === 0 || ordering}
+                    onclick={() => moveBy(pinned, -1)}
+                  >▲</button>
+                  <div
+                    class="ann-order-grip"
+                    role="img"
+                    draggable="true"
+                    aria-label={$t['admin.ann.order.drag']}
+                    title={$t['admin.ann.order.drag']}
+                    ondragstart={(e) => handleDragStart(e, pinned)}
+                    ondragend={handleDragEnd}
+                  >⠿</div>
+                  <button
+                    type="button"
+                    class="ann-order-btn"
+                    aria-label={$t['admin.ann.order.down']}
+                    title={$t['admin.ann.order.down']}
+                    disabled={i === pinnedItems.length - 1 || ordering}
+                    onclick={() => moveBy(pinned, 1)}
+                  >▼</button>
+                </div>
+              {/if}
+              <div class="min-w-0 flex-1">
+                <AnnCard
+                  item={pinned}
+                  compact={compactCards}
+                  pending={!!pinned._pending}
+                  onEdit={handleEditClick}
+                  onUnpin={handleUnpin}
+                  onRepin={handleRepin}
+                  onDelete={handleDeleteClick}
+                />
+              </div>
             </div>
           {/each}
         {/if}

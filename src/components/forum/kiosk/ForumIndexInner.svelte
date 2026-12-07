@@ -38,7 +38,7 @@
   import { parseIndexState, serializeIndexState } from '../../../lib/forum/indexUrlState';
   import { shortDayMonth } from '../../../lib/forum/dateline';
   import { online } from '../../../lib/onlineStore';
-  import { MAX_PINS } from '../../../lib/announcements/pinRules';
+  import { MAX_PINS, sortPins } from '../../../lib/announcements/pinRules';
   import ForumPostCard from './ForumPostCard.svelte';
   import TagBar, { type Filter } from './TagBar.svelte';
   import { pinStackMode } from '../../../lib/forum/mobileChrome';
@@ -224,17 +224,17 @@
   // Pinned official announcements — up to MAX_PINS, newest pin first
   // (server enforces the cap; see src/lib/announcements/pin.ts). After a
   // pin's 7-day pinnedUntil expires the card slips into the regular feed.
+  // Order: the admin's hand-set `pinOrder` since 2026-12-07 (`sortPins`).
   const pinnedOfficials = $derived(
-    items
-      .filter(
+    sortPins(
+      items.filter(
         (it: any) =>
           it.kind === 'announcement' &&
           it.isOfficial === true &&
           it.pinnedUntil &&
           new Date(it.pinnedUntil).getTime() > Date.now()
       )
-      .sort((a: any, b: any) => new Date(b.pinnedUntil).getTime() - new Date(a.pinnedUntil).getTime())
-      .slice(0, MAX_PINS)
+    ).slice(0, MAX_PINS)
   );
   const pinnedIds = $derived(new Set(pinnedOfficials.map((it: any) => it._id)));
 

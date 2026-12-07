@@ -32,6 +32,7 @@ export const FORUM_QUERY_OPTIONS = {
     // virtue of being absent on those collections.
     'isOfficial',
     'pinnedUntil',
+    'pinOrder', // hand-set place among the pins (2026-12-07), see pinRules.ts
   ],
   sortBy: 'date' as const,
   sortOrder: 'desc' as const,

@@ -72,12 +72,12 @@ export const PATCH: APIRoute = async ({ params, request }) => {
     // Content edit (title/body) bumps the visible edit counter; pin/unpin
     // and tag/image-only PATCHes don't count as "edited".
     const contentEdited = data.title !== undefined || data.body !== undefined;
-    await collection.updateOne(
-      { _id: new ObjectId(id) },
-      contentEdited
-        ? { $set: update, $inc: { editCount: 1 } }
-        : { $set: update }
-    );
+    // A pin or unpin drops the hand-set place (`pinOrder`): a re-pinned
+    // post stands on top again, an unpinned one keeps no stale place.
+    const ops: Record<string, any> = { $set: update };
+    if (contentEdited) ops.$inc = { editCount: 1 };
+    if (data.pinnedUntil !== undefined) ops.$unset = { pinOrder: '' };
+    await collection.updateOne({ _id: new ObjectId(id) }, ops);
 
     const updated = await collection.findOne({ _id: new ObjectId(id) });
     const [populated] = await populateAuthors([updated as any]);

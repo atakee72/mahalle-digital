@@ -17,6 +17,6 @@ export async function displaceForPin(db: Db, excludeId?: string): Promise<string
   if (!victim) return null;
   await db
     .collection('announcements')
-    .updateOne({ _id: new ObjectId(String(victim._id)) }, { $set: { pinnedUntil: null } });
+    .updateOne({ _id: new ObjectId(String(victim._id)) }, { $set: { pinnedUntil: null }, $unset: { pinOrder: '' } });
   return String(victim._id);
 }
