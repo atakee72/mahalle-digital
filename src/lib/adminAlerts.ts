@@ -4,6 +4,7 @@
 // silent no-op when env is unset (dev + preview deploys stay quiet).
 import * as Sentry from '@sentry/astro';
 import { isMailerConfigured, sendMail } from './email/mailer';
+import { sendWithOneRetry } from './alerts/sendRetry';
 import type { NewsletterVia } from './newsletter/kiezBriefRules';
 
 type AdminAlertKind =
@@ -41,18 +42,26 @@ async function sendAdminAlert(alert: { kind: AdminAlertKind; text: string }): Pr
     const token = import.meta.env.TELEGRAM_BOT_TOKEN;
     const chatId = import.meta.env.TELEGRAM_ADMIN_CHAT_ID;
     if (token && chatId) {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 10_000);
       try {
-        const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            chat_id: chatId,
-            text: alert.text,
-            disable_web_page_preview: true,
-          }),
-          signal: ctrl.signal,
+        // One retry when the connection to Telegram fails outright; each
+        // attempt has its own 10 s cap (rules: alerts/sendRetry.ts).
+        const res = await sendWithOneRetry(async () => {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 10_000);
+          try {
+            return await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                chat_id: chatId,
+                text: alert.text,
+                disable_web_page_preview: true,
+              }),
+              signal: ctrl.signal,
+            });
+          } finally {
+            clearTimeout(timer);
+          }
         });
         if (!res.ok) {
           Sentry.captureMessage('admin alert delivery failed', {
@@ -61,8 +70,14 @@ async function sendAdminAlert(alert: { kind: AdminAlertKind; text: string }): Pr
           });
           await Sentry.flush(2000);
         }
-      } finally {
-        clearTimeout(timer);
+      } catch (e) {
+        // Both attempts failed (or the one attempt timed out). Named as the
+        // Telegram leg, and the email mirror below still gets its turn.
+        Sentry.captureMessage('admin alert delivery failed', {
+          level: 'warning',
+          extra: { leg: 'telegram', kind: alert.kind, error: String(e) },
+        });
+        await Sentry.flush(2000);
       }
     }
 
