@@ -8,6 +8,7 @@ import { sendKiezBrief } from '../../../lib/newsletter/kiezBrief';
 import { isDemoDeployment } from '../../../lib/demo/demoMode';
 import type { NewsItem } from '../../../types';
 import { decodeHtmlEntities } from '../../../utils/decodeHtmlEntities';
+import { feedCategories, keepFeedItem, NEUKOELLN_MENTION, type FeedRule } from '../../../lib/newsboard/feedFilter';
 import crypto from 'crypto';
 import { scoringFailureReason } from '../../../lib/newsboard/scoringFailure';
 
@@ -108,7 +109,7 @@ async function scrapeOgImage(articleUrl: string): Promise<string | undefined> {
   }
 }
 
-async function fetchRSS(feedUrl: string, sourceName: string): Promise<FetchedArticle[]> {
+async function fetchRSS(feedUrl: string, sourceName: string, rule?: FeedRule): Promise<FetchedArticle[]> {
   try {
     const response = await fetch(feedUrl, {
       signal: AbortSignal.timeout(10000),
@@ -143,7 +144,8 @@ async function fetchRSS(feedUrl: string, sourceName: string): Promise<FetchedArt
       const category = extractTag(item, 'category');
       const imageUrl = extractImageFromItem(item);
 
-      if (title && link) {
+      // Per-feed keep rule (age, Neukölln mention) — feeds without one keep everything.
+      if (title && link && keepFeedItem({ title, categories: feedCategories(item), pubDate }, rule)) {
         articles.push({
           title,
           description: description || title,
@@ -386,7 +388,7 @@ export const GET: APIRoute = async ({ request }) => {
     console.log('[fetch-daily] Starting daily news fetch...');
 
     // Step 1: Fetch from all sources in parallel
-    const rssFeeds: Array<[string, string]> = [
+    const rssFeeds: Array<[string, string, FeedRule?]> = [
       ['https://www.tagesspiegel.de/contentexport/feed/home', 'Tagesspiegel'],
       ['https://www.berliner-zeitung.de/feed.xml', 'Berliner Zeitung'],
       ['https://www.berliner-kurier.de/feed.xml', 'Berliner Kurier'],
@@ -396,10 +398,16 @@ export const GET: APIRoute = async ({ request }) => {
       ['https://www.schillerpromenade.berlin/feed/', 'Schillerpromenade'],
       ['https://facettenneukoelln.wordpress.com/feed/', 'Facetten Neukölln'],
       ['https://proschillerkiezblog.wordpress.com/feed/', 'Pro Schillerkiez'],
+      // Added 2026-12-07 (rules: src/lib/newsboard/feedFilter.ts). The Bezirksamt
+      // feeds list old items too, hence the age caps; Entwicklungsstadt has one
+      // feed for every city it covers, so only Neukölln items are taken.
+      ['https://www.berlin.de/ba-neukoelln/aktuelles/pressemitteilungen/index.php/rss', 'Bezirksamt Neukölln', { maxAgeDays: 14 }],
+      ['https://www.berlin.de/ba-neukoelln/aktuelles/bezirksticker/index.php/rss', 'Bezirksamt Neukölln', { maxAgeDays: 30 }],
+      ['https://www.entwicklungsstadt.de/feed/', 'Entwicklungsstadt', { maxAgeDays: 14, mustMention: NEUKOELLN_MENTION }],
     ];
 
     const rssResults = await Promise.all(
-      rssFeeds.map(([url, name]) => fetchRSS(url, name))
+      rssFeeds.map(([url, name, rule]) => fetchRSS(url, name, rule))
     );
     const newsApiArticles = newsDataKey ? await fetchNewsDataIO(newsDataKey) : [];
 
