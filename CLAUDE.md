@@ -188,7 +188,7 @@ Server notes: `src/pages/api/news/CLAUDE.md`; UI notes: `src/components/newsboar
 ## Database Collections
 **Full field lists, indexes and histories: `docs/reference/database-collections.md` — read the collection's entry there before changing its shape or a query on it.** One line each:
 - `users` — accounts. Names may repeat, the unique `@handle` is the identity. Two PARTIAL unique indexes (`handle`, `email`); `register.ts` discriminates error 11000 on `e.keyPattern`. Day-7 deletion leaves a tombstone („Ehemaliges Mitglied").
-- `topics`, `announcements`, `recommendations` — forum posts (`moderationStatus`, `images` with optional pixel size); announcements also carry `isOfficial` + `pinnedUntil` (max 3 pins), server-controlled.
+- `topics`, `announcements`, `recommendations` — forum posts (`moderationStatus`, `images` with optional pixel size); announcements also carry `isOfficial` + `pinnedUntil` (max 3 pins), server-controlled. Since 2026-12-07 (`ad142674`) the admin arranges the pins by hand (`pinOrder`, `sortPins()`); pinning, unpinning and reordering notify nobody — `src/components/admin/CLAUDE.md` → „Arranging the pins by hand".
 - `events` — calendar events; all-day events store Europe/Berlin day bounds.
 - `comments` — parent is `relevantPostId` ONLY, or `blogSlug` for blog comments (never both); 3000 chars.
 - `listings`, `listingContacts` (hashes only, 90 d TTL), `listingAuditTrail` — marketplace.
