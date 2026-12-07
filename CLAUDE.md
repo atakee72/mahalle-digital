@@ -163,6 +163,7 @@ See `src/components/admin/CLAUDE.md` — full notes load when working in that su
 
 ### Newsboard
 Server notes: `src/pages/api/news/CLAUDE.md`; UI notes: `src/components/newsboard/kiosk/CLAUDE.md` (page `src/pages/newsboard.astro`). Facts needed elsewhere:
+- **Twelve RSS feeds since 2026-12-07 (`a8cc2ddd`)**: Bezirksamt Neukölln (two feeds) and Entwicklungsstadt joined; a feed may carry a keep rule (age cap, Neukölln mention) — `src/lib/newsboard/feedFilter.ts`, list and the sources left out in the server notes.
 - **Two daily fetches** of `/api/news/fetch-daily`: the Vercel cron (06:00 UTC) and `.github/workflows/news-afternoon-fetch.yml` (GitHub starts it hours late). Dedup is by `sourceUrl`/`title`.
 - The morning cron also carries the forum digest, the blog announce and the Kiez-Brief fallback (`sendKiezBrief({ fallback: true })`).
 - **Sections are derived, not stored**: `resolveSektion()` in `src/lib/newsboard/newsTaxonomy.ts` must cover GPT's category list in `fetch-daily.ts` (pinned by a test) — change both in one commit.
