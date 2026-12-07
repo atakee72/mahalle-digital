@@ -135,7 +135,7 @@ export const POST: APIRoute = async ({ request }) => {
 - Full notes: `docs/reference/email-and-alerts.md`.
 
 ### Admin alerts (Telegram)
-`src/lib/adminAlerts.ts` (server-only) pings the single admin over Telegram: new member, moderation-queue item, report, new content/comment, marketplace contact, Sentry issue (`POST /api/hooks/sentry`), Kiez-Brief runs and switches, member-type changes. Contract: never-throw, awaited best-effort in the request window, 10 s timeout, silent no-op without `TELEGRAM_BOT_TOKEN`/`TELEGRAM_ADMIN_CHAT_ID`. The admin's own actions never alert (except the session-less marketplace contact relay). A creation sends `content_new` OR `moderation_flagged`, never both. The e-mail mirror is OFF in prod since 2026-09-14. Full notes: `docs/reference/email-and-alerts.md`.
+`src/lib/adminAlerts.ts` (server-only) pings the single admin over Telegram: new member, moderation-queue item, report, new content/comment, marketplace contact, Sentry issue (`POST /api/hooks/sentry`), Kiez-Brief runs and switches, member-type changes. Contract: never-throw, awaited best-effort in the request window, 10 s timeout, silent no-op without `TELEGRAM_BOT_TOKEN`/`TELEGRAM_ADMIN_CHAT_ID`. The admin's own actions never alert (except the session-less marketplace contact relay). A creation sends `content_new` OR `moderation_flagged`, never both. The e-mail mirror is OFF in prod since 2026-09-14. Since 2026-12-07 (`16a16e1b`) the Telegram send retries once on an outright network failure, never on its own timeout (`src/lib/alerts/sendRetry.ts`). Full notes: `docs/reference/email-and-alerts.md`.
 
 ### Data Fetching
 - TanStack Svelte Query for client-side data fetching in the forum + calendar islands; plain `fetch` helpers elsewhere
