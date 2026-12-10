@@ -49,3 +49,11 @@ test('both conditions must hold together', () => {
   assert.equal(keepFeedItem({ title: 'Neukölln baut', categories: [], pubDate: daysAgo(30) }, rule, now), false);
   assert.equal(keepFeedItem({ title: 'Neukölln baut', categories: [], pubDate: daysAgo(1) }, rule, now), true);
 });
+
+test('linkMustMatch drops the archive pages of the Bezirksamt press feed', () => {
+  const rule = { linkMustMatch: /\.php$/ };
+  const base = { title: 'Pressemitteilungen', categories: [], pubDate: '' };
+  assert.equal(keepFeedItem({ ...base, link: 'https://www.berlin.de/ba-neukoelln/aktuelles/pressemitteilungen/2026/' }, rule, now), false);
+  assert.equal(keepFeedItem({ ...base, link: 'https://www.berlin.de/ba-neukoelln/aktuelles/pressemitteilungen/2026/pressemitteilung.1749443.php' }, rule, now), true);
+  assert.equal(keepFeedItem({ ...base }, rule, now), false);
+});

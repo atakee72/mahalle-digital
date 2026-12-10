@@ -12,12 +12,17 @@ export interface FeedRule {
   maxAgeDays?: number;
   /** Keep only items whose title or one of whose category labels matches. */
   mustMention?: RegExp;
+  /** Keep only items whose link matches (the Bezirksamt press feed also lists its yearly archive pages). */
+  linkMustMatch?: RegExp;
+  /** Not a keep rule: at most this many articles of the feed's SOURCE NAME are saved per run (applied after scoring). */
+  maxPerRun?: number;
 }
 
 export interface FeedItemFacts {
   title: string;
   categories: string[];
   pubDate: string;
+  link?: string;
 }
 
 /** Neukölln and the names around the Schillerkiez, both umlaut spellings. No `g` flag (stateless `.test`). */
@@ -42,5 +47,6 @@ export function keepFeedItem(item: FeedItemFacts, rule: FeedRule | undefined, no
     if (!Number.isNaN(t) && now.getTime() - t > rule.maxAgeDays * 864e5) return false;
   }
   if (rule.mustMention && !rule.mustMention.test([item.title, ...item.categories].join(' \n '))) return false;
+  if (rule.linkMustMatch && !rule.linkMustMatch.test(item.link ?? '')) return false;
   return true;
 }

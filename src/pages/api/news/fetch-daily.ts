@@ -9,6 +9,7 @@ import { isDemoDeployment } from '../../../lib/demo/demoMode';
 import type { NewsItem } from '../../../types';
 import { decodeHtmlEntities } from '../../../utils/decodeHtmlEntities';
 import { feedCategories, keepFeedItem, NEUKOELLN_MENTION, type FeedRule } from '../../../lib/newsboard/feedFilter';
+import { capPerSource, scoreInGroups } from '../../../lib/newsboard/scoreBatches';
 import crypto from 'crypto';
 import { scoringFailureReason } from '../../../lib/newsboard/scoringFailure';
 
@@ -145,7 +146,7 @@ async function fetchRSS(feedUrl: string, sourceName: string, rule?: FeedRule): P
       const imageUrl = extractImageFromItem(item);
 
       // Per-feed keep rule (age, Neukölln mention) — feeds without one keep everything.
-      if (title && link && keepFeedItem({ title, categories: feedCategories(item), pubDate }, rule)) {
+      if (title && link && keepFeedItem({ title, categories: feedCategories(item), pubDate, link }, rule)) {
         articles.push({
           title,
           description: description || title,
@@ -220,13 +221,15 @@ async function fetchNewsDataIO(apiKey: string): Promise<FetchedArticle[]> {
 // GPT-4o RELEVANCE SCORING
 // ============================================================================
 
-async function scoreArticlesWithGPT(
-  articles: FetchedArticle[],
-  openaiKey: string
-): Promise<{ scored: ScoredArticle[]; degraded: boolean; reason?: string }> {
-  if (articles.length === 0) return { scored: [], degraded: false };
+type GptScore = { score: number; category: string; reason: string; summary: string };
 
-  const articleList = articles.map((a, i) => ({
+// Articles per GPT request. One request for the whole run (about 150) got an
+// answer for about a dozen — see src/lib/newsboard/scoreBatches.ts.
+const SCORE_GROUP_SIZE = 25;
+
+/** ONE GPT request for one group. Returns position-in-group → score; throws on any failure. */
+async function scoreGroupWithGPT(group: FetchedArticle[], openaiKey: string): Promise<Map<number, GptScore>> {
+  const articleList = group.map((a, i) => ({
     id: i,
     title: a.title,
     description: a.description.substring(0, 200),
@@ -246,7 +249,9 @@ Be strict: most articles should score below 70. Only pass articles a Berlin neig
 
 Assign a category: local, city, regional, culture, environment, politics, health, education, housing, transport, community
 
-For each article, write a 2-3 sentence summary in German that explains the key points so readers understand the topic without needing to read the full (often paywalled) article. The summary should be informative and neutral.
+Score EVERY article in the list: return exactly one entry per id, also for those below 70. Never leave an article out.
+
+For each article that scores 70 or higher, write a 2-3 sentence summary in German that explains the key points so readers understand the topic without needing to read the full (often paywalled) article. The summary should be informative and neutral. For articles below 70 set "summary" to "".
 
 Return JSON array only, no markdown. Format:
 [{"id": 0, "score": 85, "category": "city", "reason": "2-3 word reason", "summary": "German summary here..."}]
@@ -254,74 +259,79 @@ Return JSON array only, no markdown. Format:
 Articles:
 ${JSON.stringify(articleList)}`;
 
-  try {
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${openaiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: 'gpt-4o',
-        messages: [{ role: 'user', content: prompt }],
-        temperature: 0.3,
-        max_tokens: 4000,
-      }),
-      signal: AbortSignal.timeout(30000),
-    });
+  const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${openaiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: 'gpt-4o',
+      messages: [{ role: 'user', content: prompt }],
+      temperature: 0.3,
+      max_tokens: 4000,
+    }),
+    signal: AbortSignal.timeout(30000),
+  });
 
-    if (!response.ok) {
-      console.error(`GPT-4o scoring failed: ${response.status}`);
-      // Fallback: return all articles with default score (below threshold)
-      return {
-        degraded: true,
-        reason: `http ${response.status}`,
-        scored: articles.map(a => ({
-          ...a,
-          relevanceScore: 50,
-          aiCategory: a.category || 'unknown',
-          aiReason: 'AI scoring unavailable',
-          aiSummary: '',
-        })),
-      };
-    }
-
-    const data = await response.json();
-    const content = data.choices?.[0]?.message?.content || '[]';
-
-    // Parse JSON — handle potential markdown wrapping
-    const jsonStr = content.replace(/```json?\n?/g, '').replace(/```/g, '').trim();
-    const scores: Array<{ id: number; score: number; category: string; reason: string; summary: string }> = JSON.parse(jsonStr);
-
-    const scoreMap = new Map(scores.map(s => [s.id, s]));
-
-    return {
-      degraded: false,
-      scored: articles.map((article, i) => {
-        const score = scoreMap.get(i);
-        return {
-          ...article,
-          relevanceScore: score?.score ?? 50,
-          aiCategory: score?.category ?? article.category ?? 'unknown',
-          aiReason: score?.reason ?? 'unscored',
-          aiSummary: score?.summary ?? '',
-        };
-      }),
-    };
-  } catch (error) {
-    console.error('GPT-4o scoring error:', error);
-    return {
-      degraded: true,
-      reason: scoringFailureReason(error),
-      scored: articles.map(a => ({
-        ...a,
-        relevanceScore: 50,
-        aiCategory: a.category || 'unknown',
-        aiReason: 'AI scoring error',
-        aiSummary: '',
-      })),
-    };
+  if (!response.ok) {
+    console.error(`GPT-4o scoring failed: ${response.status}`);
+    throw Object.assign(new Error(`GPT-4o scoring failed`), { name: `http ${response.status}` });
   }
+
+  const data = await response.json();
+  const content = data.choices?.[0]?.message?.content || '[]';
+
+  // Parse JSON — handle potential markdown wrapping
+  const jsonStr = content.replace(/```json?\n?/g, '').replace(/```/g, '').trim();
+  const scores: Array<{ id: number } & GptScore> = JSON.parse(jsonStr);
+
+  const out = new Map<number, GptScore>();
+  for (const s of scores) {
+    if (s && typeof s.id === 'number' && typeof s.score === 'number') out.set(s.id, s);
+  }
+  return out;
+}
+
+/**
+ * Scores every new article, in groups (see `scoreInGroups`). `degraded` = NO
+ * article could be scored (the run will save nothing); `unscored` > 0 with
+ * `degraded` false = some groups stayed incomplete after their second try.
+ * An unscored article counts as 50, below the threshold, as before.
+ */
+async function scoreArticlesWithGPT(
+  articles: FetchedArticle[],
+  openaiKey: string
+): Promise<{ scored: ScoredArticle[]; degraded: boolean; reason?: string; unscored: number }> {
+  if (articles.length === 0) return { scored: [], degraded: false, unscored: 0 };
+
+  const result = await scoreInGroups(
+    articles,
+    SCORE_GROUP_SIZE,
+    (group) => scoreGroupWithGPT(group, openaiKey),
+    (err) => {
+      console.error('GPT-4o scoring error:', err);
+      return scoringFailureReason(err);
+    },
+  );
+  const degraded = result.unscored === articles.length;
+  const reason = result.reasons.length ? [...new Set(result.reasons)].join(', ') : undefined;
+
+  return {
+    degraded,
+    reason,
+    unscored: result.unscored,
+    scored: articles.map((article, i) => {
+      const score = result.scores[i];
+      return {
+        ...article,
+        relevanceScore: score?.score ?? 50,
+        aiCategory: score?.category ?? article.category ?? 'unknown',
+        aiReason: score?.reason ?? (degraded ? 'AI scoring unavailable' : 'unscored'),
+        aiSummary: score?.summary ?? '',
+      };
+    }),
+  };
 }
 
 // ============================================================================
@@ -401,8 +411,11 @@ export const GET: APIRoute = async ({ request }) => {
       // Added 2026-12-07 (rules: src/lib/newsboard/feedFilter.ts). The Bezirksamt
       // feeds list old items too, hence the age caps; Entwicklungsstadt has one
       // feed for every city it covers, so only Neukölln items are taken.
-      ['https://www.berlin.de/ba-neukoelln/aktuelles/pressemitteilungen/index.php/rss', 'Bezirksamt Neukölln', { maxAgeDays: 14 }],
-      ['https://www.berlin.de/ba-neukoelln/aktuelles/bezirksticker/index.php/rss', 'Bezirksamt Neukölln', { maxAgeDays: 30 }],
+      // The press feed also lists its yearly archive pages (links without .php). Both
+      // Bezirksamt feeds share one source name and so one cap of 3 saved per run
+      // (2026-12-10): every release scores 90, nine at once pushed the dailies out.
+      ['https://www.berlin.de/ba-neukoelln/aktuelles/pressemitteilungen/index.php/rss', 'Bezirksamt Neukölln', { maxAgeDays: 7, linkMustMatch: /\.php$/, maxPerRun: 3 }],
+      ['https://www.berlin.de/ba-neukoelln/aktuelles/bezirksticker/index.php/rss', 'Bezirksamt Neukölln', { maxAgeDays: 14, linkMustMatch: /\.php$/, maxPerRun: 3 }],
       ['https://www.entwicklungsstadt.de/feed/', 'Entwicklungsstadt', { maxAgeDays: 14, mustMention: NEUKOELLN_MENTION }],
     ];
 
@@ -450,7 +463,7 @@ export const GET: APIRoute = async ({ request }) => {
     }
 
     // Step 3: Score with GPT-4o
-    const { scored: scoredArticles, degraded, reason } = await scoreArticlesWithGPT(newArticles, openaiKey);
+    const { scored: scoredArticles, degraded, reason, unscored } = await scoreArticlesWithGPT(newArticles, openaiKey);
 
     // Scoring failure is swallowed above (fallback score 50 < threshold), so
     // without an explicit capture the cron "succeeds" daily while the board
@@ -466,13 +479,31 @@ export const GET: APIRoute = async ({ request }) => {
         extra: { fetched: allArticles.length, newArticles: newArticles.length, reason: reason ?? 'unknown' },
       });
       await Sentry.flush(2000);
+    } else if (unscored > 0) {
+      // Some groups stayed incomplete after their second try: those articles are
+      // dropped this run (they are still new at the next one). Until 2026-12-10
+      // this happened to nine in ten articles every run, without a word.
+      Sentry.captureMessage('news: some articles left unscored', {
+        level: 'warning',
+        extra: { unscored, newArticles: newArticles.length, reason: reason ?? 'unknown' },
+      });
+      await Sentry.flush(2000);
     }
 
     // Step 4: Filter by relevance threshold, sort by score, cap at MAX_DAILY_ARTICLES
-    const qualifyingArticles = scoredArticles
-      .filter(a => a.relevanceScore >= RELEVANCE_THRESHOLD)
-      .sort((a, b) => b.relevanceScore - a.relevanceScore)
-      .slice(0, MAX_DAILY_ARTICLES);
+    // (a source with `maxPerRun` contributes at most that many; the rest wait for the next run)
+    const perSourceLimits: Record<string, number> = {};
+    for (const [, name, rule] of rssFeeds) {
+      if (rule?.maxPerRun !== undefined) perSourceLimits[name] = rule.maxPerRun;
+    }
+    const qualifyingArticles = capPerSource(
+      scoredArticles
+        .filter(a => a.relevanceScore >= RELEVANCE_THRESHOLD)
+        .sort((a, b) => b.relevanceScore - a.relevanceScore),
+      a => a.sourceName,
+      perSourceLimits,
+      MAX_DAILY_ARTICLES,
+    );
     console.log(`[fetch-daily] ${qualifyingArticles.length} articles above threshold (${RELEVANCE_THRESHOLD}, max ${MAX_DAILY_ARTICLES})`);
 
     if (qualifyingArticles.length === 0) {
