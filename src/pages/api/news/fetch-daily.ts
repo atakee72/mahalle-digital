@@ -9,7 +9,7 @@ import { isDemoDeployment } from '../../../lib/demo/demoMode';
 import type { NewsItem } from '../../../types';
 import { decodeHtmlEntities } from '../../../utils/decodeHtmlEntities';
 import { feedCategories, keepFeedItem, NEUKOELLN_MENTION, type FeedRule } from '../../../lib/newsboard/feedFilter';
-import { capPerSource, scoreInGroups } from '../../../lib/newsboard/scoreBatches';
+import { capPerSource, passMarkFor, scoreInGroups, GENERAL_PASS_MARK, KIEZ_PASS_MARK } from '../../../lib/newsboard/scoreBatches';
 import { dropSameStories } from '../../../lib/newsboard/sameStory';
 import crypto from 'crypto';
 import { scoringFailureReason } from '../../../lib/newsboard/scoringFailure';
@@ -347,8 +347,10 @@ function hashUrl(url: string): string {
 // MAIN ENDPOINT
 // ============================================================================
 
-const RELEVANCE_THRESHOLD = 70;
 const MAX_DAILY_ARTICLES = 20;
+// The four big city papers: at most this many each per run, so the Kiez sources stand out
+// (owner, 2026-12-11; measured on the week before: cuts about 35 of 196, 25 of them Tagesspiegel).
+const GENERAL_MAX_PER_RUN = 3;
 const SAME_STORY_DAYS = 7; // how far back the board is searched for the same story
 
 export const GET: APIRoute = async ({ request }) => {
@@ -401,10 +403,10 @@ export const GET: APIRoute = async ({ request }) => {
 
     // Step 1: Fetch from all sources in parallel
     const rssFeeds: Array<[string, string, FeedRule?]> = [
-      ['https://www.tagesspiegel.de/contentexport/feed/home', 'Tagesspiegel'],
-      ['https://www.berliner-zeitung.de/feed.xml', 'Berliner Zeitung'],
-      ['https://www.berliner-kurier.de/feed.xml', 'Berliner Kurier'],
-      ['https://www.nd-aktuell.de/rss/berlin.xml', 'nd-aktuell'],
+      ['https://www.tagesspiegel.de/contentexport/feed/home', 'Tagesspiegel', { maxPerRun: GENERAL_MAX_PER_RUN }],
+      ['https://www.berliner-zeitung.de/feed.xml', 'Berliner Zeitung', { maxPerRun: GENERAL_MAX_PER_RUN }],
+      ['https://www.berliner-kurier.de/feed.xml', 'Berliner Kurier', { maxPerRun: GENERAL_MAX_PER_RUN }],
+      ['https://www.nd-aktuell.de/rss/berlin.xml', 'nd-aktuell', { maxPerRun: GENERAL_MAX_PER_RUN }],
       ['https://taz.de/!p4608;rss/', 'taz'],
       ['https://www.kiezundkneipe.de/feed', 'Kiez und Kneipe'],
       ['https://www.schillerpromenade.berlin/feed/', 'Schillerpromenade'],
@@ -512,7 +514,7 @@ export const GET: APIRoute = async ({ request }) => {
     // Two articles of THIS run that tell one story: the better score stays (sorted first).
     const { kept: distinctStories, dropped: sameStoryInRun } = dropSameStories(
       scoredArticles
-        .filter(a => a.relevanceScore >= RELEVANCE_THRESHOLD)
+        .filter(a => a.relevanceScore >= passMarkFor(a.sourceName))
         .sort((a, b) => b.relevanceScore - a.relevanceScore),
       a => a.title,
     );
@@ -522,7 +524,7 @@ export const GET: APIRoute = async ({ request }) => {
       perSourceLimits,
       MAX_DAILY_ARTICLES,
     );
-    console.log(`[fetch-daily] ${qualifyingArticles.length} articles above threshold (${RELEVANCE_THRESHOLD}, max ${MAX_DAILY_ARTICLES})`);
+    console.log(`[fetch-daily] ${qualifyingArticles.length} articles above their pass mark (Kiez ${KIEZ_PASS_MARK}, others ${GENERAL_PASS_MARK}; max ${MAX_DAILY_ARTICLES})`);
 
     if (qualifyingArticles.length === 0) {
       return new Response(JSON.stringify({

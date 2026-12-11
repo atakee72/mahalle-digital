@@ -8,6 +8,22 @@
 // the batch of 2026-12-10: 12 of 149 answered in one request, 144 of 144 in
 // groups of 25. Whole feeds at the end of the list never got a score.
 
+import { isKiezSource } from './newsTaxonomy';
+
+/**
+ * The score an article needs to be saved (owner, 2026-12-11: „ok, do both"). Kiez sources
+ * (`isKiezSource`: the Kiez blogs, Bezirksamt Neukölln) pass at 70 as before; every other
+ * source needs 80. GPT gives almost only 70, 80, 85 or 90, so 80 removes exactly the 70s —
+ * measured on the week before: 11 of 162 general articles, all off-topic (a weather report,
+ * Russia, Kyritz, Königs Wusterhausen). 85 would have removed 85 of them: do not raise it
+ * without measuring again (`scratchpad/local-options.mts`).
+ */
+export const KIEZ_PASS_MARK = 70;
+export const GENERAL_PASS_MARK = 80;
+export function passMarkFor(sourceName?: string | null): number {
+  return isKiezSource(sourceName) ? KIEZ_PASS_MARK : GENERAL_PASS_MARK;
+}
+
 export function chunk<T>(items: T[], size: number): T[][] {
   const out: T[][] = [];
   for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
@@ -75,7 +91,7 @@ export function capPerSource<T>(sorted: T[], sourceOf: (item: T) => string, limi
   for (const item of sorted) {
     if (out.length >= max) break;
     const s = sourceOf(item);
-    const limit = limits[s];
+    const limit = Object.hasOwn(limits, s) ? limits[s] : undefined; // the name comes from outside
     if (limit !== undefined && (taken[s] ?? 0) >= limit) continue;
     taken[s] = (taken[s] ?? 0) + 1;
     out.push(item);

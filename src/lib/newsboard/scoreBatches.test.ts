@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chunk, scoreInGroups, capPerSource } from './scoreBatches';
+import { chunk, scoreInGroups, capPerSource, passMarkFor, KIEZ_PASS_MARK, GENERAL_PASS_MARK } from './scoreBatches';
 
 test('chunk splits into groups of the given size, the rest in the last one', () => {
   assert.deepEqual(chunk([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
@@ -74,4 +74,16 @@ test('capPerSource keeps the order, holds a source to its limit and stops at the
 
 test('capPerSource without limits is a plain slice', () => {
   assert.deepEqual(capPerSource([1, 2, 3], () => 'x', {}, 2), [1, 2]);
+});
+
+test('pass mark: a Kiez source passes at 70, every other source needs 80', () => {
+  assert.equal(KIEZ_PASS_MARK, 70);
+  assert.equal(GENERAL_PASS_MARK, 80);
+  for (const kiez of ['Pro Schillerkiez', 'Facetten Neukölln', 'Kiez und Kneipe', 'Schillerpromenade', 'Bezirksamt Neukölln']) assert.equal(passMarkFor(kiez), 70, kiez);
+  for (const general of ['Tagesspiegel', 'Berliner Kurier', 'nd-aktuell', 'Berliner Zeitung', 'taz', 'Entwicklungsstadt', 'bundle_app', 'queer_de', '', undefined]) assert.equal(passMarkFor(general), 80, String(general));
+});
+
+test('capPerSource: a source named like an Object property is not capped by accident', () => {
+  const items = ['constructor', 'constructor', 'toString', '__proto__'].map((s, i) => ({ s, i }));
+  assert.equal(capPerSource(items, (x) => x.s, { Tagesspiegel: 3 }, 20).length, 4);
 });
