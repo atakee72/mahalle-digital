@@ -364,3 +364,16 @@ Moved verbatim from the root `CLAUDE.md` on 2026-11-16, when that file was slimm
 - **2026-11-25:** comments under articles can be liked (same card as the forum) — rules, privacy and the bell line are in `src/components/forum/kiosk/CLAUDE.md` → „Likes on comments + the like bell line".
 
 - **2026-11-26:** the comment box under articles grows with the text and long comments fold behind „mehr anzeigen" (shared forum components) — `src/components/forum/kiosk/CLAUDE.md` → „Reply box grows; long comments fold".
+
+## „Gern gelesen" under an article (2026-12-11)
+A button in the article footer, left of „teilen" (`BlogArticleFooter.svelte`, prop `like` from `ArticleShell.astro`). Owner's rules, decided after a look at the numbers (92 members, 7 of them liked any forum post in 60 days, official announcements get 0–1 likes): **no number for members or visitors.** After the press the label reads „Danke!" for two seconds, then settles as „Gern gelesen ✓", filled rust (owner's wording; he asked about green, rust is the blog's accent); a second press takes the mark back. Who sees what (`blogLikeView()`):
+- **Member:** the button, their own mark, never a number.
+- **Visitor:** the same button as a LINK to `/login?redirect=/blog/<slug>` — marking needs an account (an anonymous mark would be easy to inflate).
+- **Read-only demo** (`isDemoDeployment()`): the button only plays („Danke!", marked) and saves nothing; no request is sent.
+- **The article's author:** no button on the own text (the route refuses it too, `400 own_article`), a dashed pill with the number instead („Gern gelesen · 3"). The author is the member named by `authorHandle`, else the admin — the same rule as for comments (`findBlogCommentParent()`), so a guest author gets the count and the bell line of their own article.
+- **Admin on another author's article:** the button plus the number.
+- **Bell:** one quiet line for the author, „Like Probe hat deinen Artikel gern gelesen: …" (`notifyBlogLike()` in `src/lib/likeNotify.ts`, content kind `article`, row source id `blog:<slug>`, copy keys `nc.like.article.*`); it names the newest member like the other like lines, and goes when the last mark is taken back.
+
+Code: rules (pure, tested) `src/lib/blog/blogLike.ts`; store = collection `blogLikes` `{ _id: <post slug>, likedBy, likes }`; route `POST /api/blog/like` (`requireMemberSession`, slug must be a published post, answers `{ likedByMe }` only). `likedBy` never reaches a browser. Account deletion pulls the member's marks (`accountDeletion.ts`, same step as the other like lists).
+- NOT built: a list of counts on the admin side (the count is read on the article itself).
+- Probe: `scratchpad/bloglike-probe.cjs` (25 checks on the local prod build: visitor, member, author, bell line, phone) with `scratchpad/bloglike-member.mjs create|remove` (a probe member on the DEV db only; give a probe member `tourHelloDismissedAt`, or the tour greeting covers the page and every click times out). Unseen in a browser: the demo's play mode and an admin on a guest author's article (no post names a member author yet) — both pinned by unit tests only.

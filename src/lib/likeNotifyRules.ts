@@ -7,7 +7,8 @@
  */
 import type { NotificationTarget } from '../types/notification';
 
-export type LikeContentKind = 'comment' | 'topic' | 'announcement' | 'recommendation';
+/** 'article' = „Gern gelesen" under a blog article (2026-12-11); its row's sourceId is `blog:<slug>`. */
+export type LikeContentKind = 'comment' | 'topic' | 'announcement' | 'recommendation' | 'article';
 
 /** First 80 chars of the text, whitespace collapsed. */
 export function likeNoticeTitle(text: string | null | undefined): string {
@@ -32,7 +33,7 @@ export function likeRowVariant(contentKind: string | undefined, count: number | 
  * anonymous copy, n = all likers.
  */
 export function likeRowCopy(contentKind: string | undefined, count: number | undefined, hasActor: boolean): { key: string; n: number } {
-  const subject = contentKind === 'comment' ? 'comment' : 'post';
+  const subject = contentKind === 'comment' ? 'comment' : contentKind === 'article' ? 'article' : 'post';
   const c = Math.max(1, count ?? 1);
   if (!hasActor) return { key: `nc.like.${subject}.${c > 1 ? 'many' : 'one'}`, n: c };
   const form = c === 1 ? 'one' : c === 2 ? 'two' : 'many';

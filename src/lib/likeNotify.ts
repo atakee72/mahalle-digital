@@ -4,7 +4,7 @@
  * NEVER-THROW, like notifications.ts: a failed write must not fail the like.
  * `likers` stays on the row and is never returned by listNotifications().
  */
-import { ObjectId } from 'mongodb';
+import { ObjectId, type Db } from 'mongodb';
 import * as Sentry from '@sentry/astro';
 import { connectDB } from './mongodb';
 import { commentTarget, moderationTarget } from './notifications';
@@ -88,30 +88,67 @@ export async function notifyLike(input: LikeNotifyInput): Promise<void> {
       target = moderationTarget(POST_CONTENT_TYPE[collectionType], itemId, title);
     }
 
-    if (!authorId) return;
+    await writeLikeRow(db, { action: input.action, authorId, likerId, sourceId: itemId, contentKind, target });
+  } catch (err) {
+    await capture(err);
+  }
+}
 
-    // users._id exists as ObjectId and as legacy hex string — query both.
-    const ids: any[] = ObjectId.isValid(authorId) ? [authorId, new ObjectId(authorId)] : [authorId];
-    const author = await db.collection('users').findOne(
-      { _id: { $in: ids } },
-      { projection: { anonymized: 1 } },
+/** The shared tail: recipient check, then the one row of (recipient, item) is upserted or shrunk. */
+async function writeLikeRow(db: Db, a: {
+  action: 'like' | 'unlike';
+  authorId: string | null;
+  likerId: string;
+  sourceId: string;
+  contentKind: LikeContentKind;
+  target: NotificationTarget;
+}): Promise<void> {
+  const { authorId, likerId, sourceId } = a;
+  if (!authorId) return;
+
+  // users._id exists as ObjectId and as legacy hex string — query both.
+  const ids: any[] = ObjectId.isValid(authorId) ? [authorId, new ObjectId(authorId)] : [authorId];
+  const author = await db.collection('users').findOne(
+    { _id: { $in: ids } },
+    { projection: { anonymized: 1 } },
+  );
+  const authorLive = !!author && (author as any).anonymized !== true;
+  if (!shouldNotifyLike({ likerId, authorId, authorLive })) return;
+
+  const notifications = db.collection('notifications');
+  const filter = likeRowFilter(authorId, sourceId);
+  if (a.action === 'like') {
+    await notifications.updateOne(
+      filter,
+      buildLikeUpsertPipeline({ userId: authorId, likerId, sourceId, contentKind: a.contentKind, target: a.target, now: new Date() }) as any,
+      { upsert: true },
     );
-    const authorLive = !!author && (author as any).anonymized !== true;
-    if (!shouldNotifyLike({ likerId, authorId, authorLive })) return;
+  } else {
+    await notifications.updateOne(filter, buildUnlikePipeline(likerId) as any);
+    // The row goes when nobody likes the item any more.
+    await notifications.deleteOne({ ...filter, likers: { $size: 0 } });
+  }
+}
 
-    const notifications = db.collection('notifications');
-    const filter = likeRowFilter(authorId, itemId);
-    if (input.action === 'like') {
-      await notifications.updateOne(
-        filter,
-        buildLikeUpsertPipeline({ userId: authorId, likerId, sourceId: itemId, contentKind, target, now: new Date() }) as any,
-        { upsert: true },
-      );
-    } else {
-      await notifications.updateOne(filter, buildUnlikePipeline(likerId) as any);
-      // The row goes when nobody likes the item any more.
-      await notifications.deleteOne({ ...filter, likers: { $size: 0 } });
-    }
+/**
+ * „Gern gelesen" under a blog article: one quiet line for the article's author (the member
+ * named by `authorHandle`, else the admin — same recipient as a comment under the post).
+ * NEVER-THROW.
+ */
+export async function notifyBlogLike(input: { action: 'like' | 'unlike'; likerId: string; slug: string }): Promise<void> {
+  try {
+    const db = await connectDB();
+    const parent = await findBlogCommentParent(db, input.slug);
+    if (!parent) return;
+    const title = likeNoticeTitle(parent.title);
+    await writeLikeRow(db, {
+      action: input.action,
+      authorId: parent.author ? String(parent.author) : null,
+      likerId: input.likerId,
+      sourceId: `blog:${parent.slug}`,
+      contentKind: 'article',
+      target: commentTarget('blog', parent.slug, title),
+    });
   } catch (err) {
     await capture(err);
   }

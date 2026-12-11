@@ -447,3 +447,6 @@ Measured before the change: on desktop the reply box sat in the 280 px side rail
 - Blog comments get all of it through the shared card; not looked at in a browser there.
 - Known, cosmetic: the cut can land on a blank line between paragraphs and leave a slightly large gap above the toggle.
 - Probe: `scratchpad/composer-fold-probe.cjs` (38 checks, Chromium + Firefox, 1280 + 390; it posts a long comment as the dev admin and deletes it — a DELETE from Playwright's request context needs an `origin` header or the route answers 403).
+
+- **2026-12-11 — the like bell line also serves blog articles** („Gern gelesen"): content kind `article`, row source id `blog:<slug>` (not an ObjectId), copy `nc.like.article.*`; shared tail `writeLikeRow()` in `src/lib/likeNotify.ts`. Notes: `src/components/blog/CLAUDE.md` → „Gern gelesen".
+

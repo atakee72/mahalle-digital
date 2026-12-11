@@ -10,11 +10,55 @@
    * design/handoffs/design_handoff_blog/jsx/kiosk-blog-article.jsx `BlogArticleFooter`.
    */
   import { t } from '../../../lib/kiosk-i18n';
-  import { showToast } from '../../../utils/toast';
+  import { showError, showToast } from '../../../utils/toast';
   import BlRubrikChip from './BlRubrikChip.svelte';
   import type { BeilagePost } from '../../../lib/blog/beilage';
+  import type { BlogLikeView } from '../../../lib/blog/blogLike';
 
-  let { post }: { post: BeilagePost } = $props();
+  let { post, like }: { post: BeilagePost; like?: BlogLikeView } = $props();
+
+  // „Gern gelesen" (2026-12-11; rules in src/lib/blog/blogLike.ts). NO number for members —
+  // the count is printed for the article's author and an admin session alone. After the press
+  // the label reads „Danke!" for two seconds, then settles as „Gern gelesen ✓" (filled rust, the
+  // blog's accent). A second press takes the mark back. A visitor's button is a link to the
+  // login; on the read-only demo the button only plays and saves nothing; the author of the
+  // article has no button, only the number.
+  let liked = $state(like?.likedByMe ?? false);
+  let adminCount = $state(like?.count ?? null);
+  let thanks = $state(false);
+  let busy = $state(false);
+  let thanksTimer: ReturnType<typeof setTimeout> | undefined;
+  const pill = 'font-size: 11px; padding: 7px 14px; border: 1.5px solid var(--k-ink); border-radius: var(--k-radius-pill); min-height: 44px;';
+  const loginHref = $derived(`/login?redirect=${encodeURIComponent(`/blog/${post.id}`)}`);
+
+  async function toggleLike() {
+    if (busy) return;
+    busy = true;
+    const next = !liked;
+    const before = { liked, adminCount };
+    liked = next;
+    if (adminCount !== null) adminCount = Math.max(0, adminCount + (next ? 1 : -1));
+    clearTimeout(thanksTimer);
+    thanks = next;
+    if (next) thanksTimer = setTimeout(() => (thanks = false), 2000);
+    if (like?.button === 'demo') { busy = false; return; } // read-only demo: plays, saves nothing
+    try {
+      const res = await fetch('/api/blog/like', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slug: post.id, action: next ? 'like' : 'unlike' }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+    } catch {
+      clearTimeout(thanksTimer);
+      thanks = false;
+      liked = before.liked;
+      adminCount = before.adminCount;
+      showError($t['blog.foot.liked.error']);
+    } finally {
+      busy = false;
+    }
+  }
 
   async function share() {
     const url = window.location.origin + window.location.pathname;
@@ -43,6 +87,30 @@
       <BlRubrikChip {tag} small href={`/blog/tag/${tag}`} />
     {/each}
     <div class="flex-1"></div>
+    {#if like?.button === 'toggle' || like?.button === 'demo'}
+      <button
+        type="button"
+        data-blog-like
+        aria-pressed={liked}
+        onclick={toggleLike}
+        class="font-dmmono"
+        style="{pill} cursor: pointer; background: {liked ? 'var(--k-rust)' : 'none'}; color: {liked ? 'var(--k-paper)' : 'inherit'};"
+      ><span aria-live="polite">{thanks ? $t['blog.foot.liked.thanks'] : liked ? $t['blog.foot.liked.done'] : $t['blog.foot.liked.cta']}</span>{#if adminCount !== null}<span data-blog-like-count title={$t['blog.foot.liked.adminNote']} style="margin-left: 0.6em; opacity: 0.7;">· {adminCount}</span>{/if}</button>
+    {:else if like?.button === 'login'}
+      <a
+        href={loginHref}
+        data-blog-like
+        class="font-dmmono inline-flex items-center"
+        style="{pill} color: inherit; text-decoration: none;"
+      >{$t['blog.foot.liked.cta']}</a>
+    {:else if like?.button === 'none' && adminCount !== null}
+      <span
+        data-blog-like-own
+        title={$t['blog.foot.liked.adminNote']}
+        class="font-dmmono inline-flex items-center"
+        style="{pill} border-style: dashed; color: var(--k-ink-mute);"
+      >{$t['blog.foot.liked.cta']}<span data-blog-like-count style="margin-left: 0.6em;">· {adminCount}</span></span>
+    {/if}
     <button
       type="button"
       onclick={share}

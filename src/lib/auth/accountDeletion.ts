@@ -324,7 +324,8 @@ export async function runDeletionPipeline(
       $pull: { likedBy: userId },
       $inc: { likes: -1 },
     };
-    for (const coll of ['topics', 'announcements', 'recommendations', 'events', 'comments']) {
+    // blogLikes: the „Gern gelesen" marks under blog articles (same list + count shape).
+    for (const coll of ['topics', 'announcements', 'recommendations', 'events', 'comments', 'blogLikes']) {
       const res = await db.collection(coll).updateMany({ likedBy: userId }, likePullOp);
       pulled += res.modifiedCount ?? 0;
     }

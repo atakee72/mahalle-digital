@@ -9,8 +9,10 @@ import BlogComments from './BlogComments.svelte';
 import QRCode from 'qrcode';
 import { getSession } from 'auth-astro/server';
 import { connectDB } from '../../../lib/mongodb';
-import { lookupHandleId } from '../../../lib/blog/blogCommentParent';
+import { findBlogCommentParent, lookupHandleId } from '../../../lib/blog/blogCommentParent';
 import { getTrustedBaseUrl } from '../../../lib/auth/baseUrl';
+import { blogLikeView } from '../../../lib/blog/blogLike';
+import { isDemoDeployment } from '../../../lib/demo/demoMode';
 import { fmtDate, type BeilagePost, type RelatedItem } from '../../../lib/blog/beilage';
 
 interface Props {
@@ -45,6 +47,24 @@ const authorId = session?.user?.id && post.authorHandle
   ? await lookupHandleId(await connectDB(), post.authorHandle)
   : null;
 const authorName = post.author ?? 'Mahalle Team'; // schema default, for safety
+// „Gern gelesen" (rules: src/lib/blog/blogLike.ts). A member's own mark; the count for the
+// article's author and an admin session; a visitor's button leads to the login; the read-only
+// demo only plays. Visitors and the demo cost no database read. A failed read hides nothing
+// else — the button then starts unmarked.
+const viewerId = session?.user?.id ?? null;
+const onDemo = isDemoDeployment();
+let likeDoc: { likedBy?: string[] } | null = null;
+let likeAuthorId: string | null = null;
+if (viewerId && !onDemo) {
+  try {
+    const db = await connectDB();
+    [likeDoc, likeAuthorId] = await Promise.all([
+      db.collection<{ _id: string; likedBy?: string[] }>('blogLikes').findOne({ _id: post.id }, { projection: { likedBy: 1 } }),
+      findBlogCommentParent(db, post.id).then((p) => (p?.author ? String(p.author) : null)),
+    ]);
+  } catch { /* button starts unmarked */ }
+}
+const like = blogLikeView(likeDoc, { userId: viewerId, isAdmin: session?.user?.role === 'admin', authorId: likeAuthorId, demo: onDemo });
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -92,7 +112,7 @@ const jsonLd = {
     <div class="max-w-[940px] mx-auto px-5 lg:px-0">
       <slot />
       <div class="bl-print-hide">
-        <BlogArticleFooter client:only="svelte" post={post} />
+        <BlogArticleFooter client:only="svelte" post={post} like={like} />
       </div>
       <div class="bl-print-hide">
         <BlogComments

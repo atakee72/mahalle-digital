@@ -88,3 +88,11 @@ test('unlike pipeline: when the named liker leaves the row turns anonymous, no n
   assert.deepEqual(last.actorId, { $cond: [{ $eq: ['$actorId', 'l1'] }, null, '$actorId'] });
   assert.doesNotMatch(JSON.stringify(last.actorId), /likers/);
 });
+
+test('an article has its own copy: named and anonymous, one / two / many', () => {
+  assert.deepEqual(likeRowCopy('article', 1, true), { key: 'nc.like.article.named.one', n: 0 });
+  assert.deepEqual(likeRowCopy('article', 2, true), { key: 'nc.like.article.named.two', n: 1 });
+  assert.deepEqual(likeRowCopy('article', 5, true), { key: 'nc.like.article.named.many', n: 4 });
+  assert.deepEqual(likeRowCopy('article', 1, false), { key: 'nc.like.article.one', n: 1 });
+  assert.deepEqual(likeRowCopy('article', 3, false), { key: 'nc.like.article.many', n: 3 });
+});
