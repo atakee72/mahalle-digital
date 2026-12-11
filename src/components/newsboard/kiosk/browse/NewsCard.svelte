@@ -42,7 +42,7 @@
 >
   {#if hasImage}
     <a href={`/newsboard/${article.id}`} class="block" tabindex="-1" aria-hidden="true">
-      <ArticleImage imageUrl={article.imageUrl} quelle={article.quelle} ratio="16/9" alt="" />
+      <ArticleImage imageUrl={article.imageUrl} quelle={article.quelle} sourceName={article.sourceName} ratio="16/9" alt="" />
     </a>
   {/if}
 
@@ -90,7 +90,7 @@
     <!-- meta on its own line, actions under it: one rhythm for every card
          width (a single-row meta wrapped raggedly in the 3-column cells) -->
     <div class="mt-auto flex flex-col" style="gap:10px;">
-      <ArticleMeta quelle={article.quelle} publishedAt={article.publishedAt} submitterName={article.submitterName} />
+      <ArticleMeta quelle={article.quelle} sourceName={article.sourceName} publishedAt={article.publishedAt} submitterName={article.submitterName} />
       <div class="flex items-center justify-between" style="gap:12px;">
         <a
           href={`/newsboard/${article.id}`}

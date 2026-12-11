@@ -57,6 +57,7 @@
       dek: (it.description || '').slice(0, 180),
       summary: Array.isArray(summary) ? summary[0] : summary,
       quelle: resolveQuelle(it.sourceName, it.source),
+      sourceName: it.sourceName,
       sektion: resolveSektion(it.aiCategory),
       kiez: isKiezSource(it.sourceName),
       score: Number(it.aiRelevanceScore ?? 0),

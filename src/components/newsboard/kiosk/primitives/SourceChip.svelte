@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { QUELLE_META, type QuelleKey } from '../../../../lib/newsboard/newsTaxonomy';
-  let { id, mini = false }: { id: QuelleKey; mini?: boolean } = $props();
-  const q = $derived(QUELLE_META[id]);
+  import { QUELLE_META, quelleDisplay, type QuelleKey } from '../../../../lib/newsboard/newsTaxonomy';
+  // `sourceName`: the stored name; a source without its own mark prints it instead of „NewsData".
+  let { id, mini = false, sourceName }: { id: QuelleKey; mini?: boolean; sourceName?: string } = $props();
+  const q = $derived(id === 'newsdata' ? quelleDisplay(sourceName, null) : QUELLE_META[id]);
 </script>
 
 {#if q}

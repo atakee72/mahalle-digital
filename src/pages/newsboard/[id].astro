@@ -2,7 +2,7 @@
 import KioskLayout from '../../layouts/KioskLayout.astro';
 import { getSession } from 'auth-astro/server';
 import { fetchNewsDetailForSSR } from '../../lib/newsboard/newsQuery';
-import { resolveSektion, resolveQuelle, SEKTION_TOKEN, QUELLE_META } from '../../lib/newsboard/newsTaxonomy';
+import { resolveSektion, resolveQuelle, quelleDisplay, SEKTION_TOKEN, QUELLE_META } from '../../lib/newsboard/newsTaxonomy';
 import NewsDetailInner from '../../components/newsboard/kiosk/NewsDetailInner.svelte';
 
 Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
@@ -16,6 +16,7 @@ if (!article) return Astro.redirect('/newsboard');
 
 const sektion = resolveSektion(article.aiCategory);
 const quelle = resolveQuelle(article.sourceName, article.source);
+const quelleShown = quelleDisplay(article.sourceName, article.source); // real name for sources without their own mark
 const sektionLabelDe: Record<string, string> = {
   politik: 'Politik', kultur: 'Kultur', lokales: 'Lokales', wirtschaft: 'Wirtschaft',
   verkehr: 'Verkehr', klima: 'Klima', sport: 'Sport',
@@ -57,8 +58,8 @@ const quelleMarkStyle = `background:var(${QUELLE_META[quelle].token}); color:var
 
         <div class="flex items-center" style="gap:10px; flex-wrap:wrap; margin-bottom:22px; padding-bottom:14px; border-bottom:1px dashed var(--k-rule); font-family:var(--k-font-mono); font-size:11px; color:var(--k-ink-mute);">
           <span style="display:inline-flex; align-items:center; gap:5px; border:1px solid var(--k-ink); background:var(--k-paper-warm); border-radius:var(--k-radius-sm); padding:2px 8px 2px 2px;">
-            <span style={quelleMarkStyle}>{QUELLE_META[quelle].short.toUpperCase()}</span>
-            <span style="text-transform:lowercase;">{QUELLE_META[quelle].name}</span>
+            <span style={quelleMarkStyle}>{quelleShown.short.toUpperCase()}</span>
+            <span style="text-transform:lowercase;">{quelleShown.name}</span>
           </span>
         </div>
 

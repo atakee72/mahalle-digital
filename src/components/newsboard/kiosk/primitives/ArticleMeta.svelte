@@ -8,7 +8,8 @@
     quelle,
     publishedAt,
     submitterName = '',
-  }: { quelle: QuelleKey; publishedAt?: string | Date; submitterName?: string } = $props();
+    sourceName,
+  }: { quelle: QuelleKey; publishedAt?: string | Date; submitterName?: string; sourceName?: string } = $props();
 
   const rel = $derived(formatRelativeTime(publishedAt, $locale));
 </script>
@@ -17,7 +18,7 @@
   class="flex items-center flex-wrap font-dmmono"
   style="gap:10px; font-size:10px; color:var(--k-ink-mute); letter-spacing:0.06em;"
 >
-  <SourceChip id={quelle} mini />
+  <SourceChip id={quelle} {sourceName} mini />
   <span>·</span>
   <span>{rel}</span>
   {#if submitterName}

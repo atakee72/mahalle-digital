@@ -10,7 +10,7 @@
     currentId,
   }: { sektion: SektionKey; currentId: string } = $props();
 
-  type Rel = { id: string; title: string; quelle: QuelleKey; publishedAt: string };
+  type Rel = { id: string; title: string; quelle: QuelleKey; sourceName?: string; publishedAt: string };
   let related = $state<Rel[]>([]);
 
   onMount(async () => {
@@ -27,6 +27,7 @@
           id: String(it._id),
           title: it.title,
           quelle: resolveQuelle(it.sourceName, it.source),
+          sourceName: it.sourceName,
           publishedAt: it.publishedAt ?? it.fetchedAt ?? new Date().toISOString(),
         }));
     } catch { /* leave empty */ }
@@ -48,7 +49,7 @@
       {#each related as r (r.id)}
         <a href={`/newsboard/${r.id}`} class="block no-underline" style="padding-bottom:10px; border-bottom:1px dashed var(--k-rule);">
           <div class="flex items-center" style="gap:5px; margin-bottom:4px;">
-            <SourceChip id={r.quelle} mini />
+            <SourceChip id={r.quelle} sourceName={r.sourceName} mini />
             <span class="font-dmmono" style="font-size:9px; color:var(--k-ink-mute);">{formatRelativeTime(r.publishedAt, $locale)}</span>
           </div>
           <div class="font-bricolage" style="font-size:13.5px; font-weight:700; line-height:1.2; color:var(--k-ink);">{r.title}</div>

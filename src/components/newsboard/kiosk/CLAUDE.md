@@ -63,6 +63,14 @@ real free-string DB fields onto it at render time:
 - `resolveQuelle(sourceName, source)` — `source === 'user_submitted'` → `'user'`;
   otherwise matches `sourceName` → a known source key; defaults to `'newsdata'`
   (neutral styling for unknown RSS/API sources).
+- **The chip prints the REAL source name since 2026-12-11** (`quelleDisplay()`, same file, tested): a source
+  without its own mark keeps the neutral colour but shows its stored `sourceName` and a two-letter mark made
+  from it („PS pro schillerkiez", „BN bezirksamt neukölln"); only an empty name still reads „NewsData". Until
+  then every unknown source — the Kiez blogs, Berliner Zeitung, Berliner Kurier, Bezirksamt Neukölln,
+  Entwicklungsstadt — was labelled „newsdata", and the owner could not find the Bezirksamt articles on his own
+  board. `NewsVM.sourceName` carries the name; `SourceChip`, `ArticleMeta`, `ArticleImage` (monogram),
+  `RelatedRail` and `[id].astro` take it. A new source needs NO entry in `QUELLE_META` to be labelled
+  correctly — add one only for an own colour. Probe: `scratchpad/quelle-probe.cjs` (with the dev fixtures).
 
 **Phase-3 follow-up:** have `src/pages/api/news/fetch-daily.ts` emit a real
 `sektion` field so the resolver degrades to a fallback rather than the primary

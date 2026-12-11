@@ -1,7 +1,7 @@
 // Run: npx tsx --test src/lib/newsboard/newsTaxonomy.test.ts
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveSektion } from './newsTaxonomy';
+import { resolveSektion, quelleDisplay } from './newsTaxonomy';
 
 // GPT's category list in fetch-daily.ts: local, city, regional, culture,
 // environment, politics, health, education, housing, transport, community —
@@ -25,4 +25,23 @@ test('the rest of the GPT list', () => {
   for (const c of ['local', 'city', 'regional', 'health', 'education', 'housing', 'community', 'crime', null, undefined, '']) {
     assert.equal(resolveSektion(c), 'lokales', String(c));
   }
+});
+
+test('quelleDisplay: a source the board knows keeps its own mark and name', () => {
+  assert.deepEqual(quelleDisplay('Tagesspiegel', 'ai_fetched'), { key: 'tsp', name: 'Tagesspiegel', short: 'TS', token: '--quelle-tsp' });
+  assert.equal(quelleDisplay('Bezirksamt Neukölln', 'user_submitted').key, 'user');
+});
+
+test('quelleDisplay: an unknown source prints its REAL name, never "NewsData"', () => {
+  assert.deepEqual(quelleDisplay('Bezirksamt Neukölln', 'ai_fetched'), { key: 'newsdata', name: 'Bezirksamt Neukölln', short: 'BN', token: '--quelle-newsdata' });
+  assert.equal(quelleDisplay('Pro Schillerkiez', 'ai_fetched').short, 'PS');
+  assert.equal(quelleDisplay('Kiez und Kneipe', 'ai_fetched').short, 'KK');
+  assert.equal(quelleDisplay('Entwicklungsstadt', 'ai_fetched').short, 'EN');
+  assert.equal(quelleDisplay('bundle_app', 'ai_fetched').name, 'bundle_app');
+});
+
+test('quelleDisplay: without a source name the neutral label stays', () => {
+  assert.deepEqual(quelleDisplay('', 'ai_fetched'), { key: 'newsdata', name: 'NewsData', short: 'ND·', token: '--quelle-newsdata' });
+  assert.equal(quelleDisplay(null, null).name, 'NewsData');
+  assert.equal(quelleDisplay('   ', 'ai_fetched').name, 'NewsData');
 });

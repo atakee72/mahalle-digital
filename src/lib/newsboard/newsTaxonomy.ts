@@ -92,6 +92,22 @@ export function resolveQuelle(sourceName?: string | null, source?: string | null
   return 'newsdata';
 }
 
+/**
+ * What the source chip prints (2026-12-11). A source the board knows keeps its mark and name;
+ * every OTHER source prints its real name with a two-letter mark made from it. Until then all
+ * of them — the Kiez blogs, Berliner Zeitung, Berliner Kurier, Bezirksamt Neukölln — were
+ * labelled „NewsData", so the owner could not find the Bezirksamt articles on his own board.
+ */
+export function quelleDisplay(sourceName?: string | null, source?: string | null): { key: QuelleKey; name: string; short: string; token: string } {
+  const key = resolveQuelle(sourceName, source);
+  const meta = QUELLE_META[key];
+  const name = (sourceName ?? '').trim();
+  if (key !== 'newsdata' || !name) return { key, ...meta };
+  const words = name.split(/[\s_\-.]+/).filter((w) => w && !/^(und|and|der|die|das)$/i.test(w));
+  const short = (words.length >= 2 ? words[0][0] + words[1][0] : name.slice(0, 2)).toUpperCase();
+  return { key, name, short, token: meta.token };
+}
+
 // „Aus dem Kiez" (2026-09-22, user decision): articles from Kiez / Neukölln
 // sources are printed as INK cards on the board so they stay visible now that
 // the day is ordered by publish time instead of the GPT score. ONE list, by
@@ -115,6 +131,7 @@ export interface NewsVM {
   dek: string;          // from description (or first summary line)
   summary: string;      // aiSummary / description body
   quelle: QuelleKey;
+  sourceName?: string;  // the stored source name — the chip prints it for sources the board has no mark for
   sektion: SektionKey;
   kiez: boolean;         // source is a Kiez / Neukölln outlet → ink card
   score: number;         // aiRelevanceScore, 0 when missing — orders HEUTE only, see orderBoard()

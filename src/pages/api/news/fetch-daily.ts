@@ -414,8 +414,10 @@ export const GET: APIRoute = async ({ request }) => {
       // The press feed also lists its yearly archive pages (links without .php). Both
       // Bezirksamt feeds share one source name and so one cap of 3 saved per run
       // (2026-12-10): every release scores 90, nine at once pushed the dailies out.
-      ['https://www.berlin.de/ba-neukoelln/aktuelles/pressemitteilungen/index.php/rss', 'Bezirksamt Neukölln', { maxAgeDays: 7, linkMustMatch: /\.php$/, maxPerRun: 3 }],
-      ['https://www.berlin.de/ba-neukoelln/aktuelles/bezirksticker/index.php/rss', 'Bezirksamt Neukölln', { maxAgeDays: 14, linkMustMatch: /\.php$/, maxPerRun: 3 }],
+      // Age 3 days (2026-12-11): the board places an article by its PUBLISH date, so an
+      // older release lands far down among old days and leaves the 7-day window soon.
+      ['https://www.berlin.de/ba-neukoelln/aktuelles/pressemitteilungen/index.php/rss', 'Bezirksamt Neukölln', { maxAgeDays: 3, linkMustMatch: /\.php$/, maxPerRun: 3 }],
+      ['https://www.berlin.de/ba-neukoelln/aktuelles/bezirksticker/index.php/rss', 'Bezirksamt Neukölln', { maxAgeDays: 3, linkMustMatch: /\.php$/, maxPerRun: 3 }],
       ['https://www.entwicklungsstadt.de/feed/', 'Entwicklungsstadt', { maxAgeDays: 14, mustMention: NEUKOELLN_MENTION }],
     ];
 
