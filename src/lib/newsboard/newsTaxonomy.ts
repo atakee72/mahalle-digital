@@ -104,7 +104,10 @@ export function quelleDisplay(sourceName?: string | null, source?: string | null
   const name = (sourceName ?? '').trim();
   if (key !== 'newsdata' || !name) return { key, ...meta };
   const words = name.split(/[\s_\-.]+/).filter((w) => w && !/^(und|and|der|die|das)$/i.test(w));
-  const short = RAW_ID_MARK[name] ?? (words.length >= 2 ? words[0][0] + words[1][0] : name.slice(0, 2)).toUpperCase();
+  // Object.hasOwn: the name comes from outside — „constructor" must not read Object.prototype.
+  const short = Object.hasOwn(RAW_ID_MARK, name)
+    ? RAW_ID_MARK[name]
+    : (words.length >= 2 ? words[0][0] + words[1][0] : (words[0] ?? name).slice(0, 2)).toUpperCase();
   // An article from the news API carries the API's internal id („bundle_app", „queer_de"), not
   // a name: the chip then prints the mark alone (owner, 2026-12-11: „just QD and NB").
   return { key, name: isRawSourceId(name) ? '' : name, short, token: meta.token };

@@ -52,3 +52,11 @@ test('quelleDisplay: without a source name the neutral label stays', () => {
   assert.equal(quelleDisplay(null, null).name, 'NewsData');
   assert.equal(quelleDisplay('   ', 'ai_fetched').name, 'NewsData');
 });
+
+test('quelleDisplay: a source id that is also an Object property name gets a plain mark, never a function', () => {
+  for (const id of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+    const d = quelleDisplay(id, 'ai_fetched');
+    assert.equal(typeof d.short, 'string', id);
+    assert.equal(d.short.length, 2, id);
+  }
+});
