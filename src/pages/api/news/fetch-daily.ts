@@ -10,6 +10,7 @@ import type { NewsItem } from '../../../types';
 import { decodeHtmlEntities } from '../../../utils/decodeHtmlEntities';
 import { feedCategories, keepFeedItem, NEUKOELLN_MENTION, type FeedRule } from '../../../lib/newsboard/feedFilter';
 import { capPerSource, scoreInGroups } from '../../../lib/newsboard/scoreBatches';
+import { dropSameStories } from '../../../lib/newsboard/sameStory';
 import crypto from 'crypto';
 import { scoringFailureReason } from '../../../lib/newsboard/scoringFailure';
 
@@ -348,6 +349,7 @@ function hashUrl(url: string): string {
 
 const RELEVANCE_THRESHOLD = 70;
 const MAX_DAILY_ARTICLES = 20;
+const SAME_STORY_DAYS = 7; // how far back the board is searched for the same story
 
 export const GET: APIRoute = async ({ request }) => {
   try {
@@ -454,8 +456,17 @@ export const GET: APIRoute = async ({ request }) => {
     const existingUrlSet = new Set(existingDocs.map(e => e.sourceUrl));
     const existingTitleSet = new Set(existingDocs.map(e => e.title));
 
-    const newArticles = allArticles.filter(a => a.url && !existingUrlSet.has(a.url) && !existingTitleSet.has(a.title));
-    console.log(`[fetch-daily] ${newArticles.length} new articles after dedup (${allArticles.length - newArticles.length} duplicates)`);
+    const unseenArticles = allArticles.filter(a => a.url && !existingUrlSet.has(a.url) && !existingTitleSet.has(a.title));
+
+    // The same STORY under another headline or from a second source (2026-12-11, rule and
+    // measurements in src/lib/newsboard/sameStory.ts): dropped when the board already printed
+    // it in the last SAME_STORY_DAYS days — before scoring, so it costs no tokens either.
+    const boardTitles = (await newsCollection
+      .find({ createdAt: { $gte: new Date(Date.now() - SAME_STORY_DAYS * 86_400_000) } })
+      .project({ title: 1 })
+      .toArray()).map(d => String(d.title ?? ''));
+    const { kept: newArticles, dropped: sameStoryOnBoard } = dropSameStories(unseenArticles, a => a.title, boardTitles);
+    console.log(`[fetch-daily] ${newArticles.length} new articles after dedup (${allArticles.length - unseenArticles.length} duplicates, ${sameStoryOnBoard} stories already on the board)`);
 
     if (newArticles.length === 0) {
       return new Response(JSON.stringify({ message: 'No new articles', fetched: allArticles.length, saved: 0 }), {
@@ -498,10 +509,15 @@ export const GET: APIRoute = async ({ request }) => {
     for (const [, name, rule] of rssFeeds) {
       if (rule?.maxPerRun !== undefined) perSourceLimits[name] = rule.maxPerRun;
     }
-    const qualifyingArticles = capPerSource(
+    // Two articles of THIS run that tell one story: the better score stays (sorted first).
+    const { kept: distinctStories, dropped: sameStoryInRun } = dropSameStories(
       scoredArticles
         .filter(a => a.relevanceScore >= RELEVANCE_THRESHOLD)
         .sort((a, b) => b.relevanceScore - a.relevanceScore),
+      a => a.title,
+    );
+    const qualifyingArticles = capPerSource(
+      distinctStories,
       a => a.sourceName,
       perSourceLimits,
       MAX_DAILY_ARTICLES,
@@ -581,6 +597,7 @@ export const GET: APIRoute = async ({ request }) => {
       newArticles: newArticles.length,
       scored: scoredArticles.length,
       aboveThreshold: qualifyingArticles.length,
+      sameStoryDropped: sameStoryOnBoard + sameStoryInRun,
       saved: savedCount,
       timestamp: now.toISOString(),
     }), {

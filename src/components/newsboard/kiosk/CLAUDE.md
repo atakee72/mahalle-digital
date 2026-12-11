@@ -71,6 +71,11 @@ real free-string DB fields onto it at render time:
   board. `NewsVM.sourceName` carries the name; `SourceChip`, `ArticleMeta`, `ArticleImage` (monogram),
   `RelatedRail` and `[id].astro` take it. A new source needs NO entry in `QUELLE_META` to be labelled
   correctly — add one only for an own colour. Probe: `scratchpad/quelle-probe.cjs` (with the dev fixtures).
+  **An article from the news API prints its mark ALONE** (owner, 2026-12-11: „just QD and NB"): NewsData stores
+  its internal id as the source name („bundle_app", „queer_de", „lomazoma" — lowercase words joined by `_`/`-`,
+  `isRawSourceId()`), which is not a name to print. The mark comes from the id's letters; `RAW_ID_MARK` holds
+  the owner's choice where those say nothing (`bundle_app` → „NB", News Bundle). queer.de was never one of our
+  feeds — the API returns any site matching the Berlin/Neukölln keywords. Fixtures: `scratchpad/chip-fixtures.mjs insert|cleanup` (dev db only).
 
 **Phase-3 follow-up:** have `src/pages/api/news/fetch-daily.ts` emit a real
 `sektion` field so the resolver degrades to a fallback rather than the primary

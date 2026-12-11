@@ -104,9 +104,19 @@ export function quelleDisplay(sourceName?: string | null, source?: string | null
   const name = (sourceName ?? '').trim();
   if (key !== 'newsdata' || !name) return { key, ...meta };
   const words = name.split(/[\s_\-.]+/).filter((w) => w && !/^(und|and|der|die|das)$/i.test(w));
-  const short = (words.length >= 2 ? words[0][0] + words[1][0] : name.slice(0, 2)).toUpperCase();
-  return { key, name, short, token: meta.token };
+  const short = RAW_ID_MARK[name] ?? (words.length >= 2 ? words[0][0] + words[1][0] : name.slice(0, 2)).toUpperCase();
+  // An article from the news API carries the API's internal id („bundle_app", „queer_de"), not
+  // a name: the chip then prints the mark alone (owner, 2026-12-11: „just QD and NB").
+  return { key, name: isRawSourceId(name) ? '' : name, short, token: meta.token };
 }
+
+/** The news API's ids are lowercase words joined by „_" or „-"; our own feed names are written out. */
+function isRawSourceId(name: string): boolean {
+  return /^[a-z0-9]+([_-][a-z0-9]+)*$/.test(name);
+}
+
+/** Marks the owner chose for an id whose own letters say nothing („bundle_app" = News Bundle). */
+const RAW_ID_MARK: Record<string, string> = { bundle_app: 'NB' };
 
 // „Aus dem Kiez" (2026-09-22, user decision): articles from Kiez / Neukölln
 // sources are printed as INK cards on the board so they stay visible now that

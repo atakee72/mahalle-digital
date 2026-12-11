@@ -37,7 +37,14 @@ test('quelleDisplay: an unknown source prints its REAL name, never "NewsData"', 
   assert.equal(quelleDisplay('Pro Schillerkiez', 'ai_fetched').short, 'PS');
   assert.equal(quelleDisplay('Kiez und Kneipe', 'ai_fetched').short, 'KK');
   assert.equal(quelleDisplay('Entwicklungsstadt', 'ai_fetched').short, 'EN');
-  assert.equal(quelleDisplay('bundle_app', 'ai_fetched').name, 'bundle_app');
+});
+
+test('quelleDisplay: a raw id from the news API prints its mark alone', () => {
+  assert.deepEqual(quelleDisplay('bundle_app', 'ai_fetched'), { key: 'newsdata', name: '', short: 'NB', token: '--quelle-newsdata' });
+  assert.deepEqual(quelleDisplay('queer_de', 'ai_fetched'), { key: 'newsdata', name: '', short: 'QD', token: '--quelle-newsdata' });
+  assert.equal(quelleDisplay('lomazoma', 'ai_fetched').short, 'LO');
+  assert.equal(quelleDisplay('lomazoma', 'ai_fetched').name, '');
+  assert.equal(quelleDisplay('Entwicklungsstadt', 'ai_fetched').name, 'Entwicklungsstadt');
 });
 
 test('quelleDisplay: without a source name the neutral label stays', () => {
