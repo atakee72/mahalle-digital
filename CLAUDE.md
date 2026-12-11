@@ -163,6 +163,7 @@ See `src/components/admin/CLAUDE.md` — full notes load when working in that su
 
 ### Newsboard
 Server notes: `src/pages/api/news/CLAUDE.md`; UI notes: `src/components/newsboard/kiosk/CLAUDE.md` (page `src/pages/newsboard.astro`). Facts needed elsewhere:
+- **Kiez sources are favoured since 2026-12-11 (`d6839952`)** by cutting general ones: pass mark 80 for every non-Kiez source (`passMarkFor()`, Kiez 70) and at most 3 per fetch from each of the four big city papers — measurements in the server notes.
 - **Every source chip wears its own colour since 2026-12-11 (`7e1f9699`)**: eight tones `--quelle-tone-1…8`; a new feed gets a line in `FEED_TONE` (`src/lib/newsboard/newsTaxonomy.ts`) — UI notes.
 - **One story is printed once since 2026-12-11 (`b19044c2`)**: `src/lib/newsboard/sameStory.ts` drops an article whose story the board saved in the last 7 days (same title, same opening quoted name, or 60 % shared words) — rule and its measurements in the server notes. Articles from the news API show their two-letter mark only („QD", „NB").
 - **The source chip prints the real source name since 2026-12-11 (`a498e0d6`)**: a source without its own mark was labelled „newsdata"; `quelleDisplay()` in `src/lib/newsboard/newsTaxonomy.ts`. The board places an article by its PUBLISH date, so a feed's age rule decides where its items appear (Bezirksamt: 3 days).
