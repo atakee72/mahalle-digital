@@ -163,6 +163,7 @@ See `src/components/admin/CLAUDE.md` — full notes load when working in that su
 
 ### Newsboard
 Server notes: `src/pages/api/news/CLAUDE.md`; UI notes: `src/components/newsboard/kiosk/CLAUDE.md` (page `src/pages/newsboard.astro`). Facts needed elsewhere:
+- **The source chip prints the real source name since 2026-12-11 (`a498e0d6`)**: a source without its own mark was labelled „newsdata"; `quelleDisplay()` in `src/lib/newsboard/newsTaxonomy.ts`. The board places an article by its PUBLISH date, so a feed's age rule decides where its items appear (Bezirksamt: 3 days).
 - **GPT scoring runs in groups of 25 since 2026-12-10 (`61dc1b19`)**: one request for a whole run answered for about a dozen of ~150 articles and the rest was dropped without an error. `src/lib/newsboard/scoreBatches.ts`; an incomplete run now raises „news: some articles left unscored". A new source counts as working only when one of its items is seen saved.
 - **Twelve RSS feeds since 2026-12-07 (`a8cc2ddd`)**: Bezirksamt Neukölln (two feeds) and Entwicklungsstadt joined; a feed may carry a keep rule (age cap, Neukölln mention) — `src/lib/newsboard/feedFilter.ts`, list and the sources left out in the server notes.
 - **Two daily fetches** of `/api/news/fetch-daily`: the Vercel cron (06:00 UTC) and `.github/workflows/news-afternoon-fetch.yml` (GitHub starts it hours late). Dedup is by `sourceUrl`/`title`.
