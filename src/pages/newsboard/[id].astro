@@ -28,7 +28,7 @@ const dek = article.description && article.aiSummary ? article.description : '';
 
 // Per-article token styles precomputed (backtick interpolation → style={…}).
 const sektionChipStyle = `font-size:10px; font-weight:600; letter-spacing:0.12em; padding:2px 8px; background:var(${SEKTION_TOKEN[sektion]}); color:var(${SEKTION_TOKEN[sektion]}-text); border:1px solid var(--k-ink); border-radius:var(--k-radius-sm);`;
-const quelleMarkStyle = `background:var(${QUELLE_META[quelle].token}); color:var(--k-paper); font-weight:700; font-size:9px; padding:2px 5px; border-radius:3px;`;
+const quelleMarkStyle = `background:var(${quelleShown.token}); color:var(--k-paper); font-weight:700; font-size:9px; padding:2px 5px; border-radius:3px;`;
 ---
 
 <KioskLayout title={`${article.title} — Mahalle`} description={article.description?.slice(0, 160)} page="newsboard">

@@ -110,7 +110,31 @@ export function quelleDisplay(sourceName?: string | null, source?: string | null
     : (words.length >= 2 ? words[0][0] + words[1][0] : (words[0] ?? name).slice(0, 2)).toUpperCase();
   // An article from the news API carries the API's internal id („bundle_app", „queer_de"), not
   // a name: the chip then prints the mark alone (owner, 2026-12-11: „just QD and NB").
-  return { key, name: isRawSourceId(name) ? '' : name, short, token: meta.token };
+  return { key, name: isRawSourceId(name) ? '' : name, short, token: quelleTone(name) };
+}
+
+/**
+ * The colour of a source without a mark of its own (owner, 2026-12-11: „all tags look alike …
+ * subtly differentiated"). Eight muted tones (`--quelle-tone-1…8`, tokens-newsboard.css). Our
+ * own feeds each hold a fixed, different one; any other source (news API) gets one by its
+ * name, the same one every time. A new feed: give it a free tone here, or it falls to the hash.
+ */
+const FEED_TONE: Record<string, number> = {
+  'bezirksamt neukölln': 6, // slate
+  'pro schillerkiez': 3, // moss
+  'facetten neukölln': 2, // plum
+  'kiez und kneipe': 4, // rust
+  'schillerpromenade': 1, // teal
+  'entwicklungsstadt': 5, // wine
+  'berliner kurier': 7, // bronze
+  'berliner zeitung': 8, // ink
+};
+function quelleTone(name: string): string {
+  const n = name.toLowerCase();
+  if (Object.hasOwn(FEED_TONE, n)) return `--quelle-tone-${FEED_TONE[n]}`;
+  let h = 0;
+  for (const c of n) h = (h * 37 + c.charCodeAt(0)) >>> 0;
+  return `--quelle-tone-${(h % 8) + 1}`;
 }
 
 /** The news API's ids are lowercase words joined by „_" or „-"; our own feed names are written out. */

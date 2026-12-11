@@ -57,6 +57,16 @@
   --quelle-nkn:      var(--k-wine);      /* neukoellner.net          */
   --quelle-nd:       var(--k-danger);    /* Neues Deutschland        */
   --quelle-newsdata: var(--k-ink-mute);  /* NewsData (API, optional) */
+  /* Sources without a mark of their own (2026-12-11): eight muted tones, paper text on each.
+     Who wears which: quelleTone() in src/lib/newsboard/newsTaxonomy.ts. */
+  --quelle-tone-1: #3f7e8a;  /* teal   */
+  --quelle-tone-2: #6f2f59;  /* plum   */
+  --quelle-tone-3: #587a3c;  /* moss   */
+  --quelle-tone-4: #a3552e;  /* rust   */
+  --quelle-tone-5: #95425d;  /* wine   */
+  --quelle-tone-6: #4a6485;  /* slate  */
+  --quelle-tone-7: #8a6a2a;  /* bronze */
+  --quelle-tone-8: #3a362e;  /* ink    */
   --quelle-user:     var(--k-ink-soft);  /* user-submitted bucket    */
 
   /* ────────────────────────────────────────────────────────────────

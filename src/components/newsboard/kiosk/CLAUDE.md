@@ -76,6 +76,11 @@ real free-string DB fields onto it at render time:
   `isRawSourceId()`), which is not a name to print. The mark comes from the id's letters; `RAW_ID_MARK` holds
   the owner's choice where those say nothing (`bundle_app` → „NB", News Bundle). queer.de was never one of our
   feeds — the API returns any site matching the Berlin/Neukölln keywords. Fixtures: `scratchpad/chip-fixtures.mjs insert|cleanup` (dev db only).
+  **A source without its own mark wears its own colour since 2026-12-11** (owner: „all tags look alike … subtly
+  differentiated"): eight muted tones `--quelle-tone-1…8` in `tokens-newsboard.css`; `quelleTone()` gives each of
+  our eight unmarked feeds a fixed, different tone (`FEED_TONE`) and any other source one by its name. A NEW feed
+  gets a line in `FEED_TONE`, or it shares a tone by chance. The grey `--quelle-newsdata` remains only for a
+  source with no name. Probe + sheet of all chips: `scratchpad/tone-probe.cjs` (→ Downloads `news-chip-farben.png`).
 
 **Phase-3 follow-up:** have `src/pages/api/news/fetch-daily.ts` emit a real
 `sektion` field so the resolver degrades to a fallback rather than the primary
