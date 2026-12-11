@@ -177,6 +177,7 @@ Server notes: `src/pages/api/news/CLAUDE.md`; UI notes: `src/components/newsboar
 `/blog` = `src/pages/blog/*` + `src/layouts/blog/*` + `src/components/blog/kiosk/` (rust accent), SSR on every route. Full notes: `src/components/blog/CLAUDE.md`. Rules needed everywhere:
 - Posts are repo MDX files, so publishing is a deploy. **A new post is announced to every member once, automatically** — never rename a published post's file (the slug is its identity; a rename announces it again).
 - **A published post is press**: a correction is applied in place and dated (`updatedDate`), an addition is a dated „Nachtrag", nothing changes silently.
+- **„Gern gelesen" button under every article since 2026-12-11 (`7b5efd4e`)**: no number for members or visitors; the count and a bell line go to the article's author (`authorHandle`, else the admin), the admin also sees the count on other authors' articles; visitors are sent to the login, the demo only plays. Section „Gern gelesen" in the area file.
 - Never add a forward link between essay parts unasked.
 - The index HTML carries a server-rendered link to every post (`slot="fallback"` of the client-only island, 2026-11-16) — keep it.
 - Covers: a photo or a drawn plate (HTML/CSS, screenshotted); `coverFit: "full"` shows any aspect ratio.
