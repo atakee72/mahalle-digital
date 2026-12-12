@@ -24,6 +24,16 @@ export function passMarkFor(sourceName?: string | null): number {
   return isKiezSource(sourceName) ? KIEZ_PASS_MARK : GENERAL_PASS_MARK;
 }
 
+/**
+ * The order in which articles take the places of a run (owner, 2026-12-11): Kiez sources
+ * first, then by score. The scores are coarse — many articles share 80, 85 or 90 — so
+ * without this a smaller cap could cut a Kiez article in a tie; with it the cap only ever
+ * cuts general articles.
+ */
+export function kiezFirstByScore<T extends { sourceName: string; relevanceScore: number }>(a: T, b: T): number {
+  return Number(isKiezSource(b.sourceName)) - Number(isKiezSource(a.sourceName)) || b.relevanceScore - a.relevanceScore;
+}
+
 export function chunk<T>(items: T[], size: number): T[][] {
   const out: T[][] = [];
   for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));

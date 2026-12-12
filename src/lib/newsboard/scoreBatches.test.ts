@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chunk, scoreInGroups, capPerSource, passMarkFor, KIEZ_PASS_MARK, GENERAL_PASS_MARK } from './scoreBatches';
+import { chunk, scoreInGroups, capPerSource, passMarkFor, kiezFirstByScore, KIEZ_PASS_MARK, GENERAL_PASS_MARK } from './scoreBatches';
 
 test('chunk splits into groups of the given size, the rest in the last one', () => {
   assert.deepEqual(chunk([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
@@ -86,4 +86,12 @@ test('pass mark: a Kiez source passes at 70, every other source needs 80', () =>
 test('capPerSource: a source named like an Object property is not capped by accident', () => {
   const items = ['constructor', 'constructor', 'toString', '__proto__'].map((s, i) => ({ s, i }));
   assert.equal(capPerSource(items, (x) => x.s, { Tagesspiegel: 3 }, 20).length, 4);
+});
+
+test('selection order: Kiez sources take their places first, so the cap only cuts general articles', () => {
+  const a = (sourceName: string, relevanceScore: number) => ({ sourceName, relevanceScore });
+  const list = [a('Tagesspiegel', 95), a('Pro Schillerkiez', 70), a('taz', 90), a('Facetten Neukölln', 90), a('Berliner Zeitung', 85)];
+  const sorted = [...list].sort(kiezFirstByScore);
+  assert.deepEqual(sorted.map((x) => x.sourceName), ['Facetten Neukölln', 'Pro Schillerkiez', 'Tagesspiegel', 'taz', 'Berliner Zeitung']);
+  assert.deepEqual(capPerSource(sorted, (x) => x.sourceName, {}, 3).map((x) => x.sourceName), ['Facetten Neukölln', 'Pro Schillerkiez', 'Tagesspiegel']);
 });

@@ -47,3 +47,33 @@ test('orderBoard: today by score desc (publishedAt tiebreak), yesterday/older by
   assert.equal(onlyYesterday.lead?.id, 'y1');
   assert.deepEqual(onlyYesterday.yesterday.map((x) => x.id), ['y2']);
 });
+
+test('Kiez first: inside each day the Kiez sources come before the others', () => {
+  const now = new Date('2026-12-11T20:00:00Z');
+  const it = (id: string, at: string, score: number, kiez: boolean) => ({ id, publishedAt: at, score, kiez });
+  const b = orderBoard([
+    it('t-gen-95', '2026-12-11T10:00:00Z', 95, false),
+    it('t-kiez-90', '2026-12-11T08:00:00Z', 90, true),
+    it('t-kiez-70', '2026-12-11T09:00:00Z', 70, true),
+    it('y-gen-late', '2026-12-10T22:00:00Z', 90, false),
+    it('y-kiez-early', '2026-12-10T06:00:00Z', 70, true),
+    it('o-gen-9', '2026-12-09T12:00:00Z', 90, false),
+    it('o-kiez-9', '2026-12-09T07:00:00Z', 70, true),
+    it('o-kiez-7', '2026-12-07T23:00:00Z', 90, true),
+    it('o-gen-8', '2026-12-08T12:00:00Z', 90, false),
+  ], now, false);
+  // today: Kiez first (by score among themselves), then the rest by score
+  assert.deepEqual(b.today.map((x) => x.id), ['t-kiez-90', 't-kiez-70', 't-gen-95']);
+  assert.deepEqual(b.yesterday.map((x) => x.id), ['y-kiez-early', 'y-gen-late']);
+  // older: a newer DAY always stays above an older one — Kiez leads only inside its own day
+  assert.deepEqual(b.older.map((x) => x.id), ['o-kiez-9', 'o-gen-9', 'o-gen-8', 'o-kiez-7']);
+});
+
+test('Kiez first: items without the flag keep the old order', () => {
+  const now = new Date('2026-12-11T20:00:00Z');
+  const b = orderBoard([
+    { id: 'a', publishedAt: '2026-12-11T08:00:00Z', score: 80 },
+    { id: 'b', publishedAt: '2026-12-11T09:00:00Z', score: 90 },
+  ], now, false);
+  assert.deepEqual(b.today.map((x) => x.id), ['b', 'a']);
+});

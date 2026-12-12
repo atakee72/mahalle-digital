@@ -9,7 +9,7 @@ import { isDemoDeployment } from '../../../lib/demo/demoMode';
 import type { NewsItem } from '../../../types';
 import { decodeHtmlEntities } from '../../../utils/decodeHtmlEntities';
 import { feedCategories, keepFeedItem, NEUKOELLN_MENTION, type FeedRule } from '../../../lib/newsboard/feedFilter';
-import { capPerSource, passMarkFor, scoreInGroups, GENERAL_PASS_MARK, KIEZ_PASS_MARK } from '../../../lib/newsboard/scoreBatches';
+import { capPerSource, kiezFirstByScore, passMarkFor, scoreInGroups, GENERAL_PASS_MARK, KIEZ_PASS_MARK } from '../../../lib/newsboard/scoreBatches';
 import { dropSameStories } from '../../../lib/newsboard/sameStory';
 import crypto from 'crypto';
 import { scoringFailureReason } from '../../../lib/newsboard/scoringFailure';
@@ -347,7 +347,9 @@ function hashUrl(url: string): string {
 // MAIN ENDPOINT
 // ============================================================================
 
-const MAX_DAILY_ARTICLES = 20;
+// Per RUN, not per day (the name is old): two runs a day, so at most 30 a day.
+// 20 until 2026-12-11; the owner chose 15 („make it 15 per fetch").
+const MAX_DAILY_ARTICLES = 15;
 // The four big city papers: at most this many each per run, so the Kiez sources stand out
 // (owner, 2026-12-11; measured on the week before: cuts about 35 of 196, 25 of them Tagesspiegel).
 const GENERAL_MAX_PER_RUN = 3;
@@ -511,11 +513,11 @@ export const GET: APIRoute = async ({ request }) => {
     for (const [, name, rule] of rssFeeds) {
       if (rule?.maxPerRun !== undefined) perSourceLimits[name] = rule.maxPerRun;
     }
-    // Two articles of THIS run that tell one story: the better score stays (sorted first).
+    // Two articles of THIS run that tell one story: the Kiez source stays, else the better score (sorted first).
     const { kept: distinctStories, dropped: sameStoryInRun } = dropSameStories(
       scoredArticles
         .filter(a => a.relevanceScore >= passMarkFor(a.sourceName))
-        .sort((a, b) => b.relevanceScore - a.relevanceScore),
+        .sort(kiezFirstByScore),
       a => a.title,
     );
     const qualifyingArticles = capPerSource(

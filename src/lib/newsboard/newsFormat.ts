@@ -62,7 +62,13 @@ export interface BoardOrder<T> {
 // GESTERN before the 6 AM cron, else none — never "just highest score of the
 // whole day" (that was the bug fixed earlier today) and never "just newest of
 // today" (that discarded the score signal entirely, undone here).
-export function orderBoard<T extends { publishedAt: string | Date; score: number }>(
+//
+// „Kiez first" (owner, 2026-12-11: „ok, do both"): inside each DAY the Kiez sources
+// (`kiez: true`) come before the others — in HEUTE by score among themselves, in GESTERN
+// and ÄLTER by time. ÄLTER holds several days: a newer day always stays above an older
+// one, Kiez leads only inside its own day. The fetch cut general articles the same day;
+// this is the display half of favouring local news.
+export function orderBoard<T extends { publishedAt: string | Date; score: number; kiez?: boolean }>(
   items: readonly T[],
   now: Date = new Date(),
   withLead = true
@@ -77,9 +83,11 @@ export function orderBoard<T extends { publishedAt: string | Date; score: number
     else olderItems.push(it);
   }
   const byTime = (a: T, b: T) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime();
-  todayItems.sort((a, b) => b.score - a.score || byTime(a, b));
-  yesterdayItems.sort(byTime);
-  olderItems.sort(byTime);
+  const kiezFirst = (a: T, b: T) => Number(!!b.kiez) - Number(!!a.kiez);
+  const dayOf = (x: T) => { const d = new Date(x.publishedAt); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); };
+  todayItems.sort((a, b) => kiezFirst(a, b) || b.score - a.score || byTime(a, b));
+  yesterdayItems.sort((a, b) => kiezFirst(a, b) || byTime(a, b));
+  olderItems.sort((a, b) => dayOf(b) - dayOf(a) || kiezFirst(a, b) || byTime(a, b));
 
   let lead: T | undefined;
   if (withLead) {

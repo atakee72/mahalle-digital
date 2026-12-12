@@ -380,3 +380,7 @@ Not bugs or tech-debt — parked by design. Build when the phase lands:
   resolver maps `aiCategory`, and user submissions store the section as `aiCategory`.
 - Offline/cached state (state 05) — needs a service worker.
 - Masthead once-per-day intro animation.
+
+## „Kiez first" ordering (2026-12-11, owner: „ok, do both")
+`orderBoard()` in `src/lib/newsboard/newsFormat.ts` puts the Kiez sources (`NewsVM.kiez`) first inside each DAY: HEUTE Kiez by score, then the others by score; GESTERN Kiez by time, then the others; ÄLTER day by day (UTC day, as `chronoBucket()`), newest day on top, Kiez first inside its day — a Kiez article never climbs over a newer day. The bento (today's first two cards double-width) therefore shows Kiez articles when there are any. Until this day the item was parked. Tests: `newsOrder.test.ts`; probe `scratchpad/kiezfirst-probe.cjs` with `scratchpad/kiezfirst-fixtures.mjs insert|cleanup` (dev db only) — desktop and phone print the same order.
+
