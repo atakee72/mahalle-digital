@@ -60,3 +60,13 @@ test('two titles that open with the same quoted name of three or more words are 
   // the quote must OPEN the title
   assert.equal(isSameStory('Lesung: „Zwischen Wort und Klang“ in Neukölln', 'Konzertkritik zu „Zwischen Wort und Klang“ von gestern'), false);
 });
+
+test('a joined word and its hyphenated or split spelling count as one word, and so do two forms of a word', () => {
+  // 2026-12-12: both were saved in one run („Drogentaxis" / „Drogen-Taxis", „Berliner" / „Berlin")
+  assert.equal(isSameStory('Berliner Polizei: Zehn Festnahmen bei Schlag gegen Drogentaxis', 'Razzia gegen Drogen-Taxis in Berlin: zehn Festnahmen'), true);
+  // a soft hyphen inside a word is no word break
+  assert.equal(isSameStory('Parteitag: Berliner Linke stimmt für Koalitionsverhandlungen mit SPD und Grünen', 'Auf Parteitag in Berlin: Linke beschließt Koalitions­verhandlungen mit Grünen und SPD'), true);
+  // two word forms alone do not make two stories one
+  assert.equal(isSameStory('Wetter: Regenreiche Tage in Berlin und Brandenburg - Glätte möglich', 'Wetter: Frost und Glätte in Berlin und Brandenburg'), false);
+  assert.equal(isSameStory('Parteitag der Berliner Linken: Elif Eralp gibt sich kämpferisch', 'Tödlicher Unfall in Berlin: Kind stürzt mit Rad und wird von BVG-Bus überrollt'), false);
+});
