@@ -163,6 +163,7 @@ See `src/components/admin/CLAUDE.md` — full notes load when working in that su
 
 ### Newsboard
 Server notes: `src/pages/api/news/CLAUDE.md`; UI notes: `src/components/newsboard/kiosk/CLAUDE.md` (page `src/pages/newsboard.astro`). Facts needed elsewhere:
+- **The blog post „Wie der Kurier entscheidet, was du liest" (2026-12-13, `c35b6a52`) states these rules to members** — a changed news rule means a dated correction of that post (blog area file → „The Kurier post").
 - **Feedback on fetched articles since 2026-12-13 (`f8319fe3`)**: a member can mark a fetched article „Nicht aus dem Kiez" / „Dieselbe Geschichte doppelt" / „Zusammenfassung stimmt nicht" on its page; feedback only (nothing hidden, no queue, no strike), stored in `newsFeedback`, one Telegram line to the admin — server notes.
 - **„Kiez first" + 15 per fetch since 2026-12-12 (`ffb47ff0`)**: the board shows Kiez sources first inside each day (`orderBoard()`); a fetch saves at most 15 and Kiez sources take their places first (`kiezFirstByScore()`). The line below about the order is older: today = Kiez by score, then the rest by score.
 - **Kiez sources are favoured since 2026-12-11 (`d6839952`)** by cutting general ones: pass mark 80 for every non-Kiez source (`passMarkFor()`, Kiez 70) and at most 3 per fetch from each of the four big city papers — measurements in the server notes.
