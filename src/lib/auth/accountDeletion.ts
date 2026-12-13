@@ -291,6 +291,14 @@ export async function runDeletionPipeline(
     fail('notifications', err);
   }
 
+  // The member's own feedback rows on fetched news articles.
+  try {
+    const delNewsFeedback = await db.collection('newsFeedback').deleteMany({ userId });
+    steps.newsFeedback = delNewsFeedback.deletedCount ?? 0;
+  } catch (err) {
+    fail('newsFeedback', err);
+  }
+
   // Push subscriptions are device credentials for this account — dead weight
   // (and a stray-push risk) once the account tombstones.
   try {

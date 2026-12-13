@@ -3,6 +3,8 @@ import KioskLayout from '../../layouts/KioskLayout.astro';
 import { getSession } from 'auth-astro/server';
 import { fetchNewsDetailForSSR } from '../../lib/newsboard/newsQuery';
 import { resolveSektion, resolveQuelle, quelleDisplay, SEKTION_TOKEN, QUELLE_META } from '../../lib/newsboard/newsTaxonomy';
+import NewsFeedback from '../../components/newsboard/kiosk/detail/NewsFeedback.svelte';
+import { isDemoDeployment } from '../../lib/demo/demoMode';
 import NewsDetailInner from '../../components/newsboard/kiosk/NewsDetailInner.svelte';
 
 Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
@@ -24,6 +26,7 @@ const sektionLabelDe: Record<string, string> = {
 const isUser = article.source === 'user_submitted';
 const bodyText = (article.aiSummary || article.description || '').trim();
 const paragraphs = bodyText.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+const showFeedback = !isUser && !!userId && !isDemoDeployment();
 const dek = article.description && article.aiSummary ? article.description : '';
 
 // Per-article token styles precomputed (backtick interpolation → style={…}).
@@ -79,6 +82,8 @@ const quelleMarkStyle = `background:var(${quelleShown.token}); color:var(--k-pap
         <div class="font-dmmono" style="margin-top:16px; padding:12px 14px; background:var(--k-paper-soft); border:1px dashed var(--k-rule); border-radius:var(--k-radius-sm); font-size:10px; color:var(--k-ink-mute); line-height:1.6;">
           {isUser ? '↳ Dieser Beitrag wurde von einer Nachbarin eingereicht und durchlief die automatische Moderation. Inhalt liegt in der Verantwortung der Einreicherin.' : '↳ Die Zusammenfassung wurde maschinell erstellt (GPT-4o). Für Detail und Kontext: vollständiger Artikel bei der Quelle.'}
         </div>
+
+        {showFeedback && <NewsFeedback client:load newsId={String(article._id ?? id)} />}
       </article>
 
       <!-- SIDEBAR — interactive island -->

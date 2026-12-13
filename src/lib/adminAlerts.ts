@@ -13,6 +13,7 @@ type AdminAlertKind =
   | 'member_vouched'
   | 'moderation_flagged'
   | 'report_new'
+  | 'news_feedback'
   | 'content_new'
   | 'comment_new'
   | 'contact_relay'
@@ -160,6 +161,15 @@ export function alertReport(p: { contentType: string; title?: string; reason: st
   return sendAdminAlert({
     kind: 'report_new',
     text: `⚠️ Meldung (${p.contentType})${titel} — Grund: ${trunc(p.reason, 60)}\n→ ${MOD_QUEUE_URL}`,
+  });
+}
+
+export function alertNewsFeedback(p: { title: string; sourceName?: string | null; reason: string; note?: string }): Promise<void> {
+  const quelle = p.sourceName ? ` (${trunc(p.sourceName, 40)})` : '';
+  const notiz = p.note ? `\n${trunc(p.note, 300)}` : '';
+  return sendAdminAlert({
+    kind: 'news_feedback',
+    text: `📰 News-Feedback: ${trunc(p.reason, 60)} — „${trunc(p.title)}"${quelle}${notiz}`,
   });
 }
 
