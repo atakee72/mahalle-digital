@@ -1,0 +1,104 @@
+---
+title: "Wie der Kurier entscheidet, was du liest"
+description: "Der Kurier ist die Nachrichtenseite von Mahalle. Hier steht, woher die Artikel kommen, was eine Maschine daran bewertet, was sie nicht bewertet und wo das Ganze noch Fehler macht."
+pubDate: 2026-12-13T17:30:00+01:00
+author: "Ercan Atak"
+postLayout: "hero"
+cover: ./images/wie-der-kurier-entscheidet-ringe.png
+coverAlt: "Illustration: Drei Ringe um den Schillerkiez mit den Punktzahlen 90 bis 100, 80 bis 89 und 70 bis 79. Nachrichtenkarten liegen in den Ringen, blasse Karten außerhalb. Daneben die Frage ‚Wie nah ist das?‘."
+coverFit: "full"
+ogImage: ./images/wie-der-kurier-entscheidet-ringe-og.png
+tags: ["kiez", "mahalle"]
+draft: false
+---
+{/* source: kurier v3 (Entwurf CD, 13.12.2026), jede Aussage von CC gegen den Code geprüft (13.12.2026). Fakten: fetch-daily.ts, scoreBatches.ts, sameStory.ts, newsFormat.ts, Servernotizen src/pages/api/news/CLAUDE.md. */}
+
+Auf Mahalle gibt es eine Seite mit Nachrichten aus dem Kiez und aus Berlin. Wir nennen sie den Kurier. Jeden Tag stehen dort neue Artikel, und niemand von uns hat sie vorher ausgesucht. Das macht ein Programm.
+
+Wenn ein Programm entscheidet, was man zu lesen bekommt, sollte man wissen, nach welchen Regeln es das tut. Deshalb steht hier alles: woher die Artikel kommen, was bewertet wird, was nicht, und wo es noch hakt.
+
+## Woher die Artikel kommen
+
+Der Kurier liest zwölf Feeds von elf Quellen.
+
+- **Aus dem Kiez und dem Bezirk:** Kiez und Kneipe, Schillerpromenade, Facetten Neukölln, Pro Schillerkiez und das Bezirksamt Neukölln mit seinen Pressemitteilungen und dem Bezirksticker.
+- **Aus der Stadt:** Tagesspiegel, Berliner Zeitung, Berliner Kurier, nd-aktuell und taz.
+- **Außerdem:** Entwicklungsstadt, aber nur Beiträge, in denen Neukölln oder ein Kiez vorkommt.
+
+Dazu kommt eine Nachrichten-Schnittstelle (NewsData.io), die wir nach Neukölln, Kreuzberg und dem Schillerkiez sowie nach Berliner Politik und Wirtschaft durchsuchen. Über sie kommen auch Artikel anderer Medien herein, zum Beispiel von B.Z., Morgenpost oder rbb24.
+
+Und es gibt einen dritten Weg: Jedes Mitglied kann selbst einen Link einreichen. Dazu weiter unten mehr.
+
+Einige Quellen haben wir geprüft und weggelassen, weil sie über ganz Berlin berichten und nur selten etwas aus Neukölln dabei ist. Andere bieten keinen Feed an, den ein Programm lesen kann.
+
+## Was die Maschine bewertet
+
+Die Maschine ist GPT-4o von OpenAI. Sie bekommt von jedem Artikel nur das, was die Zeitung selbst öffentlich in ihren Feed stellt: die Überschrift, die ersten 200 Zeichen der Kurzbeschreibung, den Namen der Quelle und die Rubrik. Den ganzen Artikel sieht sie nicht. Über euch erfährt sie dabei nichts: kein Name, keine Mitgliedsnummer, kein Leseverhalten.
+
+Sie beantwortet eine einzige Frage: Wie nah ist das an unserer Nachbarschaft? Dafür vergibt sie Punkte von 0 bis 100.
+
+- **90 bis 100:** Es geht um den Schillerkiez, um Neukölln, Kreuzberg oder Tempelhof.
+- **80 bis 89:** Es geht um ganz Berlin, zum Beispiel Verkehr, Politik, Wohnen, Kultur.
+- **70 bis 79:** Es betrifft Menschen in Berlin, etwa die Region oder Bundespolitik mit Folgen für die Stadt.
+- **Unter 70:** Nicht für den Kurier. Dazu gehören überregionale und internationale Nachrichten, Sport und Prominente.
+
+Außerdem schreibt sie zu jedem Artikel, der durchkommt, eine Zusammenfassung von zwei bis drei Sätzen und ordnet ihn einer Rubrik zu. Die Zusammenfassung soll euch zeigen, worum es geht, damit ihr entscheiden könnt, ob ihr weiterlest. Sie entsteht nur aus der Überschrift und den 200 Zeichen und kann deshalb nicht mehr wissen, als dort steht. Der Artikel selbst steht bei der Quelle; der Link dorthin steht immer dabei, ebenso der Hinweis, dass die Zusammenfassung maschinell erstellt wurde.
+
+## Was sie nicht bewertet
+
+Die Maschine bewertet nicht, ob ein Artikel gut geschrieben ist. Sie prüft nicht, ob er stimmt. Sie fragt nicht nach seiner politischen Richtung und nicht danach, wie beliebt er ist.
+
+Klicks, Likes und Lesezeit spielen keine Rolle. Alle Mitglieder sehen denselben Kurier.
+
+## Die Regeln danach
+
+Nach der Bewertung gelten feste Regeln. Sie stehen als einfacher Code da, ohne künstliche Intelligenz.
+
+- **Die Schwelle:** Ein Artikel aus einer Kiez-Quelle braucht 70 Punkte, jeder andere 80.
+- **Die Menge:** Der Kurier holt zweimal am Tag Nachrichten, und pro Abruf kommen höchstens 15 Artikel dazu.
+- **Kiez zuerst:** Die Kiez-Quellen bekommen ihre Plätze zuerst, danach folgen die anderen nach Punkten.
+- **Nicht zu viel von einem:** Von Tagesspiegel, Berliner Zeitung, Berliner Kurier und nd-aktuell sowie vom Bezirksamt kommen pro Abruf höchstens je drei Artikel. Was darüber liegt, bekommt beim nächsten Abruf eine neue Chance, solange es noch im Feed steht. Die Obergrenze gilt für die vier Zeitungen, die den Kurier bisher gefüllt haben. Die taz bringt etwa einen Artikel am Tag, Entwicklungsstadt noch weniger; für sie gibt es deshalb keine.
+
+## Eine Geschichte nur einmal
+
+Wenn fünf Zeitungen über dasselbe berichten, steht es im Kurier einmal. Ein neuer Artikel fällt weg, wenn dieselbe Geschichte in den letzten sieben Tagen schon da war. Kommen zwei im selben Abruf, bleibt die Kiez-Quelle, sonst der Artikel mit mehr Punkten.
+
+Was „dieselbe Geschichte“ ist, entscheidet keine KI, sondern eine Wortregel: dieselbe Überschrift, derselbe zitierte Name am Anfang oder ein großer Teil gemeinsamer Wörter. Wir haben die Regel an etwa 1.090 echten Artikeln aus 45 Tagen geprüft. Sie fand 17 Paare, und alle 17 waren tatsächlich dieselbe Geschichte.
+
+## Was „Kiez zuerst“ auf der Seite bedeutet
+
+Der Kurier ordnet die Artikel nach dem Tag, an dem sie erschienen sind. Innerhalb eines Tages stehen die Kiez-Quellen oben, auf dunklen Karten mit der Zeile „Aus dem Kiez“. Zu sehen sind zunächst die letzten sieben Tage; über den Filter „Zeitraum“ könnt ihr mehr oder weniger anzeigen.
+
+Die Punktzahl entscheidet, was hineinkommt, und ordnet die Artikel von heute. An älteren Tagen gilt die Uhrzeit. Auf der Karte steht die Punktzahl nicht.
+
+## Wo ein Mensch dabei ist und wo nicht
+
+Die automatisch geholten Artikel liest vor dem Erscheinen kein Mensch. Das ist die ehrliche Antwort.
+
+Anders ist es bei Links, die ihr einreicht. Die bekommen keine Punkte und keine maschinelle Zusammenfassung; Überschrift und Beschreibung schreibt ihr selbst. Der Text, den ihr eintippt, geht allerdings an OpenAI, für dieselbe automatische Prüfung auf Spam, Werbung, Hass und Belästigung wie jeder Forumsbeitrag. Mitgeschickt wird nur dieser Text, kein Name, keine E-Mail-Adresse und keine Mitgliedsnummer. Der Link selbst wird darauf geprüft, ob die Adresse als gefährlich bekannt ist. Und danach lese ich jeden eingereichten Beitrag, bevor er erscheint, auch wenn die Prüfung nichts gefunden hat.
+
+## Wo es hakt
+
+**Kann die Maschine sich irren?** Ja. Sie gibt fast allem aus Neukölln 90 Punkte und mehr, auch Kleinigkeiten. Manche Sportmeldung rutscht durch. Und sie vergibt fast nur 70, 80, 85 oder 90 Punkte, sodass die Reihenfolge innerhalb eines Tages grob ist.
+
+**Wer korrigiert das?** Bisher nur ich, von Hand, indem ich einen Artikel lösche. Das ist am 12. Dezember zweimal passiert, bei zwei Doppelten.
+
+**Könnt ihr widersprechen?** Ja, seit dem 13. Dezember. Auf der Seite jedes automatisch geholten Artikels steht „Stimmt hier etwas nicht?“ mit drei Antworten: „Nicht aus dem Kiez“, „Dieselbe Geschichte doppelt“, „Zusammenfassung stimmt nicht“, dazu eine kurze Notiz. Der Artikel bleibt stehen, die Rückmeldung kommt bei mir an, und ich nutze sie, um die Regeln zu korrigieren.
+
+**Ist schon etwas schiefgegangen, ohne dass es jemand gemerkt hat?** Ja, zweimal. Vom 1. bis 4. August 2026 kam vier Tage lang nichts, weil das Guthaben bei OpenAI aufgebraucht war, und nirgends erschien ein Fehler. Und bis zum 10. Dezember beantwortete die Maschine nur einen kleinen Teil der Artikel, die wir ihr auf einmal schickten; der Rest fiel still weg, ganze Quellen bekamen nie eine Bewertung. Beides löst inzwischen einen Alarm bei mir aus, und die Artikel gehen in kleinen Gruppen zur Bewertung.
+
+**Was ist noch offen?** Von den zwei Abrufen am Tag läuft der am Nachmittag noch unzuverlässig und manchmal viel zu spät. Und die Regel „eine Geschichte nur einmal“ kann auch danebenliegen: Eine Serie mit fast gleichen Überschriften würde nach dem ersten Teil aussortiert. Außerdem zählt die Obergrenze von drei Artikeln die Kopien nicht mit, die über die Nachrichten-Schnittstelle von derselben Zeitung kommen.
+
+## Was die Regeln bewirken
+
+Die meisten dieser Regeln gelten erst seit dem 10. bis 12. Dezember. Wir haben die Woche davor noch einmal durch die neuen Regeln laufen lassen: Aus 182 Artikeln wurden 142. Alle 34 Kiez-Artikel blieben, ihr Anteil stieg von 19 auf etwa 24 Prozent.
+
+Das zeigt auch die Grenze. Die Kiez-Quellen schreiben zusammen etwa fünf Artikel am Tag. „Kiez zuerst“ kann nicht zeigen, was niemand schreibt.
+
+## Zum Nachlesen
+
+Der Code von Mahalle ist öffentlich einsehbar, auch der Teil, der die Nachrichten holt, und die genaue Anweisung an die Maschine: [fetch-daily.ts auf GitHub](https://github.com/atakee72/mahalle-digital/blob/main/src/pages/api/news/fetch-daily.ts).
+
+## Und ihr?
+
+Wenn im Kurier etwas steht, das nicht hingehört: Sagt es auf der Seite des Artikels, über „Stimmt hier etwas nicht?“. Wenn etwas fehlt, das hingehört: Reicht es selbst ein oder schreibt mir. Und wenn ihr eine Quelle aus dem Kiez kennt, die wir noch nicht lesen, erst recht.
