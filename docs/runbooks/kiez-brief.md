@@ -30,6 +30,12 @@ Every scheduled Sunday job first sends the issue to the admin's own address („
 - The route answers JSON `{ week, outcome, recipients }`; `outcome` is `sent` (with `group` and `more`), `claimed-elsewhere`, `quiet`, `no-recipients`, `not-configured`, `not-due` or `failed` (see the workflow log).
 - A failed batch is a Sentry issue and the week stays claimed — it is not retried.
 
+## What will tonight's issue carry? (2026-12-13)
+
+- **The send time is `kiezBriefIssues.claimedAt`, not the workflow's start.** The job mails the admin's test copy, waits two hours, then mails the members: on 6 Dec the run was created 21:33 UTC and the issue claimed 23:33 UTC. An announcement posted between the two is in that issue. (A conclusion drawn from the run's start time was wrong on 2026-12-13.)
+- **„Neu bei Mahalle" picks official announcements by `date` inside the seven days before the send, at most three.** Pinned or not plays no part: unpinning does not take one out, pinning does not put one in.
+- **Read-only preview:** `node --env-file=.env --import tsx scratchpad/brief-preview-prod.mts` runs `loadIssueData()` with the current time against prod (no claim, no send) and prints the announcements and blog slugs. The blog entry is fed in by hand there; the real run reads the deployed build.
+
 ## More members than one day's quota: groups
 
 Resend Free allows 100 mails per UTC calendar day (reset at midnight UTC, not a rolling 24 hours), shared with the login mails. An issue therefore goes out in groups of 75 (`GROUP_SIZE` in `kiezBriefRules.ts`), one group per UTC day: Sunday evening, then Monday 08:00 with the morning job, then Tuesday 08:00 (07:00 in winter time). Members are taken oldest first; each group is claimed in the issue's row before it is sent, so no group goes out twice and a failed group is not retried.
