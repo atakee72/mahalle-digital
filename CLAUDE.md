@@ -135,7 +135,7 @@ export const POST: APIRoute = async ({ request }) => {
 - Full notes: `docs/reference/email-and-alerts.md`.
 
 ### Admin alerts (Telegram)
-`src/lib/adminAlerts.ts` (server-only) pings the single admin over Telegram: new member, moderation-queue item, report, new content/comment, marketplace contact, Sentry issue (`POST /api/hooks/sentry`), Kiez-Brief runs and switches, member-type changes. Contract: never-throw, awaited best-effort in the request window, 10 s timeout, silent no-op without `TELEGRAM_BOT_TOKEN`/`TELEGRAM_ADMIN_CHAT_ID`. The admin's own actions never alert (except the session-less marketplace contact relay). A creation sends `content_new` OR `moderation_flagged`, never both. The e-mail mirror is OFF in prod since 2026-09-14. Since 2026-12-07 (`16a16e1b`) the Telegram send retries once on an outright network failure, never on its own timeout (`src/lib/alerts/sendRetry.ts`). Full notes: `docs/reference/email-and-alerts.md`.
+`src/lib/adminAlerts.ts` (server-only) pings the single admin over Telegram: new member, moderation-queue item, report, new content/comment, marketplace contact, Sentry issue (`POST /api/hooks/sentry`), Kiez-Brief runs and switches, member-type changes, feedback on a fetched news article. Contract: never-throw, awaited best-effort in the request window, 10 s timeout, silent no-op without `TELEGRAM_BOT_TOKEN`/`TELEGRAM_ADMIN_CHAT_ID`. The admin's own actions never alert (except the session-less marketplace contact relay). A creation sends `content_new` OR `moderation_flagged`, never both. The e-mail mirror is OFF in prod since 2026-09-14. Since 2026-12-07 (`16a16e1b`) the Telegram send retries once on an outright network failure, never on its own timeout (`src/lib/alerts/sendRetry.ts`). Full notes: `docs/reference/email-and-alerts.md`.
 
 ### Data Fetching
 - TanStack Svelte Query for client-side data fetching in the forum + calendar islands; plain `fetch` helpers elsewhere
@@ -163,6 +163,7 @@ See `src/components/admin/CLAUDE.md` — full notes load when working in that su
 
 ### Newsboard
 Server notes: `src/pages/api/news/CLAUDE.md`; UI notes: `src/components/newsboard/kiosk/CLAUDE.md` (page `src/pages/newsboard.astro`). Facts needed elsewhere:
+- **Feedback on fetched articles since 2026-12-13 (`f8319fe3`)**: a member can mark a fetched article „Nicht aus dem Kiez" / „Dieselbe Geschichte doppelt" / „Zusammenfassung stimmt nicht" on its page; feedback only (nothing hidden, no queue, no strike), stored in `newsFeedback`, one Telegram line to the admin — server notes.
 - **„Kiez first" + 15 per fetch since 2026-12-12 (`ffb47ff0`)**: the board shows Kiez sources first inside each day (`orderBoard()`); a fetch saves at most 15 and Kiez sources take their places first (`kiezFirstByScore()`). The line below about the order is older: today = Kiez by score, then the rest by score.
 - **Kiez sources are favoured since 2026-12-11 (`d6839952`)** by cutting general ones: pass mark 80 for every non-Kiez source (`passMarkFor()`, Kiez 70) and at most 3 per fetch from each of the four big city papers — measurements in the server notes.
 - **Every source chip wears its own colour since 2026-12-11 (`7e1f9699`)**: eight tones `--quelle-tone-1…8`; a new feed gets a line in `FEED_TONE` (`src/lib/newsboard/newsTaxonomy.ts`) — UI notes.
@@ -201,7 +202,7 @@ Server notes: `src/pages/api/news/CLAUDE.md`; UI notes: `src/components/newsboar
 - `events` — calendar events; all-day events store Europe/Berlin day bounds.
 - `comments` — parent is `relevantPostId` ONLY, or `blogSlug` for blog comments (never both); 3000 chars.
 - `listings`, `listingContacts` (hashes only, 90 d TTL), `listingAuditTrail` — marketplace.
-- `news`, `savedNews`, `savedPosts`, `postDrafts` (own collection on purpose, max 20 per member).
+- `news`, `savedNews`, `newsFeedback` (member feedback on fetched articles, one row per member per article), `savedPosts`, `postDrafts` (own collection on purpose, max 20 per member).
 - `notifications` (one doc per recipient, 90 d TTL, purged with their content), `pushSubscriptions` (endpoint allowlist = SSRF guard).
 - `flaggedContent` — moderation queue.
 - Token collections: `passwordResetTokens`, `emailVerifyTokens`, `emailChangeTokens`, `accountDeletionTokens` (hash only, single use). `rateLimits` — fixed-window buckets.
