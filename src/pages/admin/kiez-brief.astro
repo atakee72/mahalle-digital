@@ -1,0 +1,107 @@
+---
+// /admin/kiez-brief — hold or lift this week's Kiez-Brief. The Telegram line of the test copy links
+// here. The page only SHOWS state; the button POSTs to /api/admin/kiez-brief/hold (never a GET that
+// changes anything). Logged out → /login?redirect=… and back, like the other admin pages.
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { getSession } from 'auth-astro/server';
+import { connectDB } from '../../lib/mongodb';
+import { issueState } from '../../lib/newsletter/kiezBriefStore';
+import { canHold, issueWeek, weekLabel } from '../../lib/newsletter/kiezBriefRules';
+
+const session = await getSession(Astro.request);
+if (!session?.user) {
+  return Astro.redirect('/login?redirect=/admin/kiez-brief', 302);
+}
+Astro.response.headers.set('Cache-Control', 'no-store');
+const isAdmin = session.user.role === 'admin';
+
+const now = Date.now();
+const week = issueWeek(now);
+const holdable = canHold(now);
+const state = isAdmin && holdable ? await issueState(await connectDB(), week) : null;
+---
+
+<AdminLayout title="Mahalle · Kiez-Brief" user={session.user} wordmark="kiez-brief" ribbonEcho="kiezBriefIssues.skipped === 'held'">
+  {isAdmin ? (
+    <div class="mx-auto font-bricolage" style="max-width:560px; padding:48px 24px;" data-kb-week={week}>
+      <div class="font-dmmono" style="font-size:10px; letter-spacing:0.14em; color:var(--k-ink-mute); text-transform:uppercase;">Kiez-Brief · {weekLabel(week)}</div>
+
+      {!holdable && (
+        <>
+          <h1 style="font-size:22px; font-weight:800; letter-spacing:-0.02em; margin:8px 0 0;">Gerade ist keine Ausgabe offen.</h1>
+          <p style="font-size:13.5px; color:var(--k-ink-soft); margin:10px 0 0;">Anhalten geht nur am Sonntag und am Montag, solange die Ausgabe der Woche noch nicht draußen ist. Der Brief geht am Sonntagabend (18:00 UTC) raus, die Testausgabe kommt um 15:00 UTC.</p>
+        </>
+      )}
+
+      {state === 'open' && (
+        <>
+          <h1 style="font-size:22px; font-weight:800; letter-spacing:-0.02em; margin:8px 0 0;">Die Ausgabe ist noch nicht verschickt.</h1>
+          <p style="font-size:13.5px; color:var(--k-ink-soft); margin:10px 0 0;">Wenn du sie anhältst, geht nichts raus — weder der Sonntagsversand noch der Montagslauf —, bis du sie wieder freigibst. Hältst du sie an, bevor die Testausgabe kam, kommt auch keine Testausgabe.</p>
+          <p style="margin:14px 0 0;"><a href="/api/admin/kiez-brief/preview" class="font-dmmono" style="font-size:12px; color:var(--k-accent);">Vorschau ansehen →</a></p>
+          <button type="button" id="kb-action" data-action="hold" class="font-bricolage" style="margin-top:22px; border:1.5px solid var(--k-ink); background:var(--k-accent); color:var(--k-paper); border-radius:999px; padding:9px 20px; font-size:14px; font-weight:700; cursor:pointer;">Diese Ausgabe anhalten</button>
+        </>
+      )}
+
+      {state === 'held' && (
+        <>
+          <h1 style="font-size:22px; font-weight:800; letter-spacing:-0.02em; margin:8px 0 0;">Angehalten — es geht nichts raus.</h1>
+          <p style="font-size:13.5px; color:var(--k-ink-soft); margin:10px 0 0;">Gibst du die Ausgabe am Sonntag oder Montag wieder frei, verschickt sie der Montagslauf (06:00 UTC) oder der manuelle Knopf in GitHub (Actions → „Kiez-Brief (manual send)“). Ab Dienstag wird diese Woche übersprungen.</p>
+          <button type="button" id="kb-action" data-action="lift" class="font-bricolage" style="margin-top:22px; border:1.5px solid var(--k-ink); background:var(--k-paper); color:var(--k-ink); border-radius:999px; padding:9px 20px; font-size:14px; font-weight:700; cursor:pointer;">Ausgabe freigeben</button>
+        </>
+      )}
+
+      {state === 'sent' && (
+        <>
+          <h1 style="font-size:22px; font-weight:800; letter-spacing:-0.02em; margin:8px 0 0;">Diese Ausgabe ist bereits verschickt.</h1>
+          <p style="font-size:13.5px; color:var(--k-ink-soft); margin:10px 0 0;">Anhalten ist zu spät. <a href={`/kiez-brief/${week}`} style="color:var(--k-accent);">Ausgabe im Browser ansehen →</a></p>
+        </>
+      )}
+
+      {state === 'other' && (
+        <>
+          <h1 style="font-size:22px; font-weight:800; letter-spacing:-0.02em; margin:8px 0 0;">Diese Woche ist schon abgehakt.</h1>
+          <p style="font-size:13.5px; color:var(--k-ink-soft); margin:10px 0 0;">Die Woche wurde bereits bearbeitet (ruhige Woche, kein Mailversand oder ein Fehler) — es gibt nichts anzuhalten. Näheres in Telegram und Sentry.</p>
+        </>
+      )}
+
+      <p id="kb-msg" role="status" class="font-dmmono" style="font-size:12px; color:var(--k-ink-mute); margin:14px 0 0; min-height:1em;"></p>
+    </div>
+  ) : (
+    <div class="mx-auto text-center" style="max-width:420px; padding:80px 24px;">
+      <div style="width:44px; height:44px; margin:0 auto 14px; background:var(--k-accent); border:1.5px solid var(--k-ink); border-radius:50%; display:flex; align-items:center; justify-content:center; color:var(--k-paper); font-size:17px;">⚑</div>
+      <h1 class="font-bricolage" style="font-size:22px; font-weight:800; letter-spacing:-0.02em; margin:0;">Dieser Bereich gehört der Moderation.</h1>
+      <p class="font-bricolage" style="font-size:13px; color:var(--k-ink-soft); margin:8px 0 18px;">Dein Konto hat keine Admin-Rechte.</p>
+      <a href="/forum" class="font-bricolage no-underline" style="display:inline-block; border:1.5px solid var(--k-ink); border-radius:999px; padding:7px 16px; font-size:12.5px; font-weight:700; color:var(--k-ink);">← zurück zum Forum</a>
+    </div>
+  )}
+</AdminLayout>
+
+<!-- is:inline + data-astro-rerun: the ClientRouter would otherwise run a module script only once. -->
+<script is:inline data-astro-rerun>
+  (function () {
+    var btn = document.getElementById('kb-action');
+    var msg = document.getElementById('kb-msg');
+    if (!btn || btn.dataset.bound) return;
+    btn.dataset.bound = '1';
+    btn.addEventListener('click', function () {
+      btn.disabled = true;
+      if (msg) msg.textContent = '…';
+      fetch('/api/admin/kiez-brief/hold', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: btn.dataset.action }),
+      })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (res) {
+          // Success or a lost race: reload and let the server say what is true now („bereits verschickt" included).
+          if (res.ok) { location.reload(); return; }
+          btn.disabled = false;
+          if (msg) msg.textContent = res.j && res.j.error === 'wrong_day' ? 'Anhalten geht nur sonntags und montags.' : 'Das hat nicht geklappt.';
+        })
+        .catch(function () {
+          btn.disabled = false;
+          if (msg) msg.textContent = 'Keine Verbindung — bitte noch einmal.';
+        });
+    });
+  })();
+</script>
