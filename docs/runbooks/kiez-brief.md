@@ -36,6 +36,11 @@ Every scheduled Sunday job first sends the issue to the admin's own address („
 - **„Neu bei Mahalle" picks official announcements by `date` inside the seven days before the send, at most three.** Pinned or not plays no part: unpinning does not take one out, pinning does not put one in.
 - **Read-only preview:** `node --env-file=.env --import tsx scratchpad/brief-preview-prod.mts` runs `loadIssueData()` with the current time against prod (no claim, no send) and prints the announcements and blog slugs. The blog entry is fed in by hand there; the real run reads the deployed build.
 
+## The fallback can overtake the Sunday job (found 2026-12-14, nothing changed yet)
+- **What happened to 2026-W50:** GitHub started Sunday's afternoon news fetch on Monday 04:22 UTC and the Kiez-Brief job at 04:42 UTC. In Berlin it was Monday, no issue was claimed, so the fetch's `sendKiezBrief({ fallback: true })` sent group 1 (75) at 04:22 — the test copy step twenty minutes later answered „already claimed" and the owner had no two hours. The job's start has drifted from 14:19 UTC (4 Oct) to 21:33 UTC (6 Dec) to Monday 04:42 UTC (13 Dec).
+- **Read the row, not the workflow:** `kiezBriefIssues` → `fallback: true` names the sender; `more: true` = a group is still waiting for the first fetch of the next UTC day.
+- **Vercel Hobby allows 100 cron jobs per project**, each at most once a day, started somewhere within its hour (Vercel docs, read 2026-12-14). The older line „both cron slots are taken" in the workflow comments is out of date. A move of test copy and send to two Vercel crons with a „hold this week" switch was PROPOSED to the owner on 2026-12-14 and is waiting for his word; a weekly cron on Hobby is not yet tried.
+
 ## More members than one day's quota: groups
 
 Resend Free allows 100 mails per UTC calendar day (reset at midnight UTC, not a rolling 24 hours), shared with the login mails. An issue therefore goes out in groups of 75 (`GROUP_SIZE` in `kiezBriefRules.ts`), one group per UTC day: Sunday evening, then Monday 08:00 with the morning job, then Tuesday 08:00 (07:00 in winter time). Members are taken oldest first; each group is claimed in the issue's row before it is sent, so no group goes out twice and a failed group is not retried.
