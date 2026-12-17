@@ -86,6 +86,7 @@ export const MAIL_COPY = {
     preheaderFallback: 'Neues aus dem Schillerkiez', week: 'KW',
     viewInBrowser: 'Im Browser ansehen', allIssues: 'Alle Ausgaben',
     verifyNote: 'Deine E-Mail-Adresse ist noch nicht bestätigt.', verifyCta: 'Jetzt bestätigen',
+    holdNote: 'Testausgabe, nur du siehst diese Zeile. Stimmt etwas nicht?', holdCta: 'Ausgabe anhalten',
   },
   en: {
     title: 'The week in the Kiez',
@@ -102,6 +103,7 @@ export const MAIL_COPY = {
     preheaderFallback: 'News from the Schillerkiez', week: 'CW',
     viewInBrowser: 'View in browser', allIssues: 'All issues',
     verifyNote: 'Your e-mail address is not confirmed yet.', verifyCta: 'Confirm it now',
+    holdNote: 'Test copy, only you see this line. Something wrong?', holdCta: 'Hold this issue',
   },
 } as const;
 
@@ -350,6 +352,18 @@ export function verifyNoteHtml(baseUrl: string, locale: MailLocale = 'de'): stri
   const href = escapeHtml(withUtm(`${baseUrl}/verify-email`));
   return `<p style="margin:0 0 10px;color:#7a7264;font-family:Georgia,serif;font-size:12px;line-height:1.5;text-align:center">`
     + `${escapeHtml(c.verifyNote)} <a href="${href}" style="color:#7a7264;text-decoration:underline">${escapeHtml(c.verifyCta)} →</a></p>`;
+}
+
+/**
+ * The line above the admin's TEST copy (owner, 2026-12-17: „put the anhalten link into the test mail
+ * too"): the same door as the Telegram line, `/admin/kiez-brief`. No UTM — an admin page, never counted.
+ * Never in a member's mail: only sendKiezBriefTest() passes it.
+ */
+export function holdNoteHtml(baseUrl: string, locale: MailLocale = 'de'): string {
+  const c = MAIL_COPY[locale];
+  const href = escapeHtml(`${baseUrl}/admin/kiez-brief`);
+  return `<p style="margin:0 0 10px;color:#1b1a17;font-family:Georgia,serif;font-size:13px;line-height:1.5;text-align:center">`
+    + `${escapeHtml(c.holdNote)} <a href="${href}" style="color:#b23a5b;font-weight:bold;text-decoration:underline">${escapeHtml(c.holdCta)} →</a></p>`;
 }
 
 /**

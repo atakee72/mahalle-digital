@@ -12,7 +12,7 @@ import { alertKiezBrief } from '../adminAlerts';
 import KiezBriefEmail from '../../emails/KiezBriefEmail';
 import { makeUnsubToken, unsubSecret } from './unsubToken';
 import {
-  personalize, verifyNoteHtml, MAIL_LOCALES, GROUP_SIZE, GROUPS_BEFORE_WARNING, TEST_LEAD_MINUTES, berlinWeekday, groupDue, issueWeek, isQuiet, windowFor,
+  personalize, verifyNoteHtml, holdNoteHtml, MAIL_LOCALES, GROUP_SIZE, GROUPS_BEFORE_WARNING, TEST_LEAD_MINUTES, berlinWeekday, groupDue, issueWeek, isQuiet, windowFor,
   subjectFor, unsubscribeHeaders, type BriefData, type MailLocale,
 } from './kiezBriefRules';
 import {
@@ -88,11 +88,12 @@ export function oneClickUrl(baseUrl: string, userId: string, secret: string): st
  * The name is ESCAPED — it goes into finished HTML by string replace, past
  * React's escaping, and names older than the 2026-09-21 rule may contain anything.
  */
-export function mailsFor(issue: RenderedIssue, recipients: Recipient[], baseUrl: string, secret: string) {
+export function mailsFor(issue: RenderedIssue, recipients: Recipient[], baseUrl: string, secret: string, topNote?: (locale: MailLocale) => string) {
   return recipients.map((r) => ({
     to: r.email,
     subject: issue.subject[r.locale],
-    html: personalize(issue.html[r.locale], r.name, unsubscribeUrl(baseUrl, r.id, secret), r.locale, r.verified ? '' : verifyNoteHtml(baseUrl, r.locale)),
+    // `topNote` (the test copy's hold line) stands above the „confirm it" note, in the same slot.
+    html: personalize(issue.html[r.locale], r.name, unsubscribeUrl(baseUrl, r.id, secret), r.locale, (topNote ? topNote(r.locale) : '') + (r.verified ? '' : verifyNoteHtml(baseUrl, r.locale))),
     replyTo: REPLY_TO,
     headers: unsubscribeHeaders(oneClickUrl(baseUrl, r.id, secret), REPLY_TO),
   }));
@@ -253,7 +254,7 @@ export async function sendKiezBriefTest(opts: { now?: number } = {}): Promise<Te
 
     const recipients = await countRecipients(db);
     const rendered = await renderIssueAll(data, baseUrl);
-    for (const mail of mailsFor(rendered, admins, baseUrl, secret)) {
+    for (const mail of mailsFor(rendered, admins, baseUrl, secret, (l) => holdNoteHtml(baseUrl, l))) {
       await sendMail({ ...mail, subject: `[Vorschau] ${mail.subject}` });
     }
     await alertKiezBrief({ week, outcome: 'test-before-send', recipients, minutes: TEST_LEAD_MINUTES });

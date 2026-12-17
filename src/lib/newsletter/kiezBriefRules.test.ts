@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import {
   storedNewsletterMode, newsletterChange, isoWeek, issueWeek, weekLabel, windowFor, arrangeData, isQuiet, subjectFor,
   preheaderFor, withUtm, berlinWeekday, fmtEventWhen, fmtPrice, unsubscribeHeaders, excerptOf, thumb, inert, personalize, LISTING_KIND_SYMBOL,
-  storedMailLocale, escapeHtml, isIssueWeekKey, KURIER_BOARD_CAP, newsLineFor, pairs, groupDue, utcDay, verifyNoteHtml, GROUP_SIZE, TEST_LEAD_MINUTES, VERIFY_PLACEHOLDER, MAX_OFFICIAL, MAIL_COPY, NAME_PLACEHOLDER, MAX_POSTS, MAX_EVENTS, MAX_LISTINGS, WINDOW_MS, canHold,
+  storedMailLocale, escapeHtml, isIssueWeekKey, KURIER_BOARD_CAP, newsLineFor, pairs, groupDue, utcDay, verifyNoteHtml, holdNoteHtml, GROUP_SIZE, TEST_LEAD_MINUTES, VERIFY_PLACEHOLDER, MAX_OFFICIAL, MAIL_COPY, NAME_PLACEHOLDER, MAX_POSTS, MAX_EVENTS, MAX_LISTINGS, WINDOW_MS, canHold,
   type BriefData,
 } from './kiezBriefRules';
 
@@ -332,4 +332,12 @@ test('canHold: a Berlin Sunday or Monday only (any other day issueWeek names nex
   assert.equal(canHold(Date.parse('2026-12-19T10:00:00.000Z')), false); // Saturday
   assert.equal(canHold(Date.parse('2026-12-20T23:30:00.000Z')), true); // Monday 00:30 Berlin
   assert.equal(canHold(Date.parse('2026-12-21T23:30:00.000Z')), false); // Tuesday 00:30 Berlin
+});
+
+test('holdNoteHtml: the test copy links to the hold page, without utm, in both languages', () => {
+  const de = holdNoteHtml('https://mahalle.example');
+  assert.ok(de.includes('href="https://mahalle.example/admin/kiez-brief"'));
+  assert.ok(de.includes('Ausgabe anhalten'));
+  assert.ok(!de.includes('utm_'));
+  assert.ok(holdNoteHtml('https://mahalle.example', 'en').includes('Hold this issue'));
 });
