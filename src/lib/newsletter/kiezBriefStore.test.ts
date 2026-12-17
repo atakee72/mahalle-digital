@@ -375,20 +375,20 @@ test('lift: removes a held row only; a sent or otherwise claimed row stays', asy
   assert.deepEqual(sent.calls.filter((c) => c.op === 'deleteOne')[0].filter, { _id: '2026-W41', skipped: 'held', sentAt: { $exists: false } });
 });
 
-test('issueState: open, held, sent, other', async () => {
+test('issueState: open, held, sent, sending, other', async () => {
   const { db } = fakeDb({
     [KIEZ_BRIEF_COLLECTION]: [
       issue('2026-W44', { skipped: 'held', heldAt: new Date(NOW) }),
       issue('2026-W43', { sentAt: new Date(NOW) }),
       issue('2026-W42', { skipped: 'quiet' }),
-      issue('2026-W41', { recipients: 0 }), // claimed, nothing booked (failed send, no transport)
+      issue('2026-W41', { recipients: 0 }), // claimed, nothing booked: the send is running, or it failed
     ],
   });
   assert.equal(await issueState(db, '2026-W45'), 'open');
   assert.equal(await issueState(db, '2026-W44'), 'held');
   assert.equal(await issueState(db, '2026-W43'), 'sent');
   assert.equal(await issueState(db, '2026-W42'), 'other');
-  assert.equal(await issueState(db, '2026-W41'), 'other');
+  assert.equal(await issueState(db, '2026-W41'), 'sending');
 });
 
 test('applyHoldAction: hold, lift and the races — the page must never say „angehalten" when the send won', async () => {
@@ -403,6 +403,8 @@ test('applyHoldAction: hold, lift and the races — the page must never say „a
 
   // The send won the same second: the hold press learns „sent", and the row is untouched.
   await claimIssue(db, '2026-W51', SUN, false);
+  // …and is still rendering/mailing (no `sentAt` yet): never „quiet week", never „held".
+  assert.deepEqual(await applyHoldAction(db, 'hold', SUN + 500), { ok: true, week: '2026-W51', state: 'sending', changed: false });
   await markIssue(db, '2026-W51', { sentAt: new Date(SUN), recipients: 5 });
   assert.deepEqual(await applyHoldAction(db, 'hold', SUN + 1000), { ok: true, week: '2026-W51', state: 'sent', changed: false });
   assert.deepEqual(await applyHoldAction(db, 'lift', SUN + 1000), { ok: true, week: '2026-W51', state: 'sent', changed: false });

@@ -57,10 +57,17 @@ const state = isAdmin && holdable ? await issueState(await connectDB(), week) : 
         </>
       )}
 
+      {state === 'sending' && (
+        <>
+          <h1 style="font-size:22px; font-weight:800; letter-spacing:-0.02em; margin:8px 0 0;">Der Versand läuft gerade.</h1>
+          <p style="font-size:13.5px; color:var(--k-ink-soft); margin:10px 0 0;">Anhalten ist zu spät: Ein Lauf hat die Ausgabe schon übernommen. Lade die Seite in einer Minute neu — steht sie dann noch so da, ist der Versand gescheitert (Näheres in Telegram und Sentry).</p>
+        </>
+      )}
+
       {state === 'other' && (
         <>
           <h1 style="font-size:22px; font-weight:800; letter-spacing:-0.02em; margin:8px 0 0;">Diese Woche ist schon abgehakt.</h1>
-          <p style="font-size:13.5px; color:var(--k-ink-soft); margin:10px 0 0;">Die Woche wurde bereits bearbeitet (ruhige Woche, kein Mailversand oder ein Fehler) — es gibt nichts anzuhalten. Näheres in Telegram und Sentry.</p>
+          <p style="font-size:13.5px; color:var(--k-ink-soft); margin:10px 0 0;">Die Woche wurde bereits bearbeitet (ruhige Woche oder kein Mailversand) — es gibt nichts anzuhalten. Näheres in Telegram und Sentry.</p>
         </>
       )}
 

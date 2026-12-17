@@ -79,16 +79,19 @@ export async function liftHold(db: Db, week: string): Promise<boolean> {
   return res.deletedCount === 1;
 }
 
-/** What the admin page shows for a week: no row = open; held; sent (the first group went out); any other claim (quiet, failed, no transport). */
-export async function issueState(db: Db, week: string): Promise<'open' | 'held' | 'sent' | 'other'> {
+/** What the admin page shows for a week: no row = open; held; sent (the first group went out); sending (claimed, not booked yet — running or failed); other (a settled week: quiet, quota). */
+export async function issueState(db: Db, week: string): Promise<'open' | 'held' | 'sent' | 'sending' | 'other'> {
   const doc = await db.collection<IssueDoc>(KIEZ_BRIEF_COLLECTION).findOne({ _id: week }, { projection: { skipped: 1, sentAt: 1 } });
   if (!doc) return 'open';
   if (doc.sentAt instanceof Date) return 'sent';
-  return doc.skipped === 'held' ? 'held' : 'other';
+  if (doc.skipped === 'held') return 'held';
+  // Claimed, nothing booked yet: the send is rendering/mailing right now (it writes `sentAt` only
+  // after the batch) — or it failed there. Only a row with a `skipped` reason is a settled week.
+  return doc.skipped === undefined ? 'sending' : 'other';
 }
 
 export type HoldOutcome =
-  | { ok: true; week: string; state: 'open' | 'held' | 'sent' | 'other'; changed: boolean }
+  | { ok: true; week: string; state: 'open' | 'held' | 'sent' | 'sending' | 'other'; changed: boolean }
   | { ok: false; error: 'wrong_day' };
 
 /**

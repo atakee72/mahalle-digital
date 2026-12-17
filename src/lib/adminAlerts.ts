@@ -228,7 +228,7 @@ export function alertKiezBrief(p: {
           : p.outcome === 'held'
             ? `⏸ Kiez-Brief ${kw}: angehalten — es geht nichts raus, bis du die Ausgabe freigibst\n→ ${ALERT_BASE_URL}/admin/kiez-brief`
             : p.outcome === 'lifted'
-              ? `▶️ Kiez-Brief ${kw}: freigegeben — der nächste Lauf verschickt sie`
+              ? `▶️ Kiez-Brief ${kw}: freigegeben — der Montagslauf (06:00 UTC) oder der manuelle Knopf in GitHub verschickt sie; ab Dienstag entfällt die Woche`
           : p.outcome === 'test-quiet'
             ? `✉️ Kiez-Brief ${kw}: ruhige Woche — heute geht kein Brief raus`
             : p.outcome === 'test-failed'
