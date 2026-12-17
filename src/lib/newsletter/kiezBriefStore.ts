@@ -6,7 +6,7 @@ import { ObjectId, type Db } from 'mongodb';
 import { PUBLIC_AUTHOR_PROJECTION } from '../publicAuthor';
 import { getAirHistory } from '../kiez/airLog';
 import {
-  windowFor, arrangeData, excerptOf, thumb, storedMailLocale, isIssueWeekKey, groupDue, GROUP_SIZE, PENDING_MAX_AGE_MS, type MailLocale,
+  windowFor, arrangeData, canHold, issueWeek, excerptOf, thumb, storedMailLocale, isIssueWeekKey, groupDue, GROUP_SIZE, PENDING_MAX_AGE_MS, type MailLocale,
   type BriefData, type BriefPost, type BriefPostKind, type BriefEvent, type BriefListing, type BriefBlogPost, type BriefOfficial,
 } from './kiezBriefRules';
 
@@ -21,7 +21,9 @@ export interface IssueDoc {
   /** Mails sent so far, all groups together. */
   recipients?: number;
   /** 'quota' only on rows older than the groups (2026-10-04): then a too-large issue was not sent at all. */
-  skipped?: 'quiet' | 'quota';
+  skipped?: 'quiet' | 'quota' | 'held';
+  /** Set with `skipped: 'held'`: the admin stopped this week's issue (docs/runbooks/kiez-brief.md). A held row has no `sentAt`, so it is never listed. */
+  heldAt?: Date;
   /** When the FIRST group went out — from then on the issue has a browser page. */
   sentAt?: Date;
   /** Groups claimed so far (0 right after the claim). Absent on rows older than the groups. */
@@ -49,6 +51,56 @@ export async function claimIssue(db: Db, week: string, nowMs: number, fallback: 
     if ((err as { code?: number })?.code === 11000) return false;
     throw err;
   }
+}
+
+/**
+ * Stop this week's issue: claim the week with a row that never sends. Claim-by-insert is the one gate
+ * every sender already passes, so the Sunday send, the test copy and the Monday fallback need no new
+ * check — and the insert is atomic: either the hold or the send wins. 'already-claimed' = a hold or
+ * the send got there first (the caller reads `issueState` to say which).
+ */
+export async function holdIssue(db: Db, week: string, nowMs: number): Promise<'held' | 'already-claimed'> {
+  const w = windowFor(nowMs);
+  try {
+    await db.collection<IssueDoc>(KIEZ_BRIEF_COLLECTION).insertOne({
+      _id: week, windowFrom: new Date(w.fromMs), windowTo: new Date(w.toMs), claimedAt: new Date(nowMs), fallback: false,
+      groups: 0, cursor: null, more: false, skipped: 'held', heldAt: new Date(nowMs),
+    });
+    return 'held';
+  } catch (err) {
+    if ((err as { code?: number })?.code === 11000) return 'already-claimed';
+    throw err;
+  }
+}
+
+/** Re-open a held week. Deletes a HELD row only (guarded in the query: never a row that has been sent); true when one row went. */
+export async function liftHold(db: Db, week: string): Promise<boolean> {
+  const res = await db.collection<IssueDoc>(KIEZ_BRIEF_COLLECTION).deleteOne({ _id: week, skipped: 'held', sentAt: { $exists: false } });
+  return res.deletedCount === 1;
+}
+
+/** What the admin page shows for a week: no row = open; held; sent (the first group went out); any other claim (quiet, failed, no transport). */
+export async function issueState(db: Db, week: string): Promise<'open' | 'held' | 'sent' | 'other'> {
+  const doc = await db.collection<IssueDoc>(KIEZ_BRIEF_COLLECTION).findOne({ _id: week }, { projection: { skipped: 1, sentAt: 1 } });
+  if (!doc) return 'open';
+  if (doc.sentAt instanceof Date) return 'sent';
+  return doc.skipped === 'held' ? 'held' : 'other';
+}
+
+export type HoldOutcome =
+  | { ok: true; week: string; state: 'open' | 'held' | 'sent' | 'other'; changed: boolean }
+  | { ok: false; error: 'wrong_day' };
+
+/**
+ * The admin button: `hold` or `lift` THIS week's issue. `state` is the truth AFTER the call — when
+ * the send won the race the answer is 'sent', never 'held', and the page says „bereits verschickt".
+ * `changed` = this call did something (a repeated press changes nothing).
+ */
+export async function applyHoldAction(db: Db, action: 'hold' | 'lift', nowMs: number): Promise<HoldOutcome> {
+  if (!canHold(nowMs)) return { ok: false, error: 'wrong_day' };
+  const week = issueWeek(nowMs);
+  const changed = action === 'hold' ? (await holdIssue(db, week, nowMs)) === 'held' : await liftHold(db, week);
+  return { ok: true, week, state: await issueState(db, week), changed };
 }
 
 export async function markIssue(db: Db, week: string, patch: Partial<Pick<IssueDoc, 'recipients' | 'skipped' | 'sentAt' | 'more'>>): Promise<void> {

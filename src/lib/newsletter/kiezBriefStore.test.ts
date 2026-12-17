@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { Db } from 'mongodb';
 import {
   claimIssue, markIssue, loadIssueData, loadRecipients, findSentIssue, loadSentIssue, listSentIssues, KIEZ_BRIEF_COLLECTION,
-  countRecipients, findPendingIssue, takeNextGroup, issueExists, loadAdmins,
+  countRecipients, findPendingIssue, takeNextGroup, issueExists, loadAdmins, holdIssue, liftHold, issueState, applyHoldAction,
   type IssueDoc,
 } from './kiezBriefStore';
 
@@ -48,6 +48,13 @@ function fakeDb(seed: Record<string, any[]> = {}) {
       findOne: async (filter: any) => {
         calls.push({ collection: name, op: 'findOne', filter });
         return rows(name).find((r) => r._id === filter._id && (filter.sentAt?.$type !== 'date' || r.sentAt instanceof Date)) ?? null;
+      },
+      deleteOne: async (filter: any) => {
+        calls.push({ collection: name, op: 'deleteOne', filter });
+        const i = rows(name).findIndex((r) => r._id === filter._id && (filter.skipped === undefined || r.skipped === filter.skipped) && (filter.sentAt?.$exists !== false || r.sentAt === undefined));
+        if (i < 0) return { deletedCount: 0 };
+        rows(name).splice(i, 1);
+        return { deletedCount: 1 };
       },
       insertOne: async (doc: any) => {
         if (rows(name).some((r) => r._id === doc._id)) throw Object.assign(new Error('dup'), { code: 11000 });
@@ -321,4 +328,95 @@ test('the test copy goes to the admins — whatever their own switch says — an
   assert.equal(await issueExists(db, '2026-W41'), false);
   await claimIssue(db, '2026-W41', NOW, false);
   assert.equal(await issueExists(db, '2026-W41'), true);
+});
+
+test('hold: a held week is claimed — the send and the fallback lose, nothing is listed, a pending group of last week still runs', async () => {
+  const { db, data } = fakeDb({
+    [KIEZ_BRIEF_COLLECTION]: [issue('2026-W40', { sentAt: new Date(NOW - 7 * DAY), groups: 1, more: true, cursor: uid(2), lastGroupAt: new Date(NOW - 7 * DAY), claimedAt: new Date(NOW - 1 * DAY) })],
+  });
+  assert.equal(await holdIssue(db, '2026-W41', NOW), 'held');
+  const row = data[KIEZ_BRIEF_COLLECTION].find((r) => r._id === '2026-W41')!;
+  assert.deepEqual([row.skipped, row.groups, row.more, row.fallback], ['held', 0, false, false]);
+  assert.deepEqual([row.heldAt, row.claimedAt], [new Date(NOW), new Date(NOW)]);
+  assert.equal(await claimIssue(db, '2026-W41', NOW + 3 * HOUR, false), false); // the Sunday send
+  assert.equal(await claimIssue(db, '2026-W41', NOW + 14 * HOUR, true), false); // the Monday fallback
+  assert.equal(await findSentIssue(db, '2026-W41'), null);
+  assert.deepEqual((await listSentIssues(db)).map((i) => i.week), ['2026-W40']); // never in the archive
+  assert.equal((await findPendingIssue(db, NOW))?._id, '2026-W40'); // last week's waiting group is unaffected
+  assert.equal(await issueState(db, '2026-W41'), 'held');
+});
+
+test('hold: a second press, or a week the send already claimed, answers already-claimed and changes nothing', async () => {
+  const { db, data } = fakeDb();
+  assert.equal(await holdIssue(db, '2026-W41', NOW), 'held');
+  assert.equal(await holdIssue(db, '2026-W41', NOW + HOUR), 'already-claimed');
+  assert.deepEqual(data[KIEZ_BRIEF_COLLECTION][0].heldAt, new Date(NOW));
+
+  const sent = fakeDb();
+  await claimIssue(sent.db, '2026-W41', NOW, false); // the send won the race
+  assert.equal(await holdIssue(sent.db, '2026-W41', NOW), 'already-claimed');
+  assert.equal(sent.data[KIEZ_BRIEF_COLLECTION][0].skipped, undefined);
+});
+
+test('lift: removes a held row only; a sent or otherwise claimed row stays', async () => {
+  const { db, data } = fakeDb();
+  await holdIssue(db, '2026-W41', NOW);
+  assert.equal(await liftHold(db, '2026-W41'), true);
+  assert.equal(data[KIEZ_BRIEF_COLLECTION].length, 0);
+  assert.equal(await claimIssue(db, '2026-W41', NOW + HOUR, false), true); // the week is open again
+  assert.equal(await liftHold(db, '2026-W41'), false); // now a plain claim, not a hold
+
+  const sent = fakeDb({ [KIEZ_BRIEF_COLLECTION]: [issue('2026-W41', { skipped: 'held', sentAt: new Date(NOW), recipients: 3 }), issue('2026-W40', { sentAt: new Date(NOW - 7 * DAY) }), issue('2026-W39', { skipped: 'quiet' })] });
+  assert.equal(await liftHold(sent.db, '2026-W41'), false); // guard: a held row with a sentAt is never deleted
+  assert.equal(await liftHold(sent.db, '2026-W40'), false);
+  assert.equal(await liftHold(sent.db, '2026-W39'), false);
+  assert.equal(await liftHold(sent.db, '2026-W38'), false);
+  assert.equal(sent.data[KIEZ_BRIEF_COLLECTION].length, 3);
+  assert.deepEqual(sent.calls.filter((c) => c.op === 'deleteOne')[0].filter, { _id: '2026-W41', skipped: 'held', sentAt: { $exists: false } });
+});
+
+test('issueState: open, held, sent, other', async () => {
+  const { db } = fakeDb({
+    [KIEZ_BRIEF_COLLECTION]: [
+      issue('2026-W44', { skipped: 'held', heldAt: new Date(NOW) }),
+      issue('2026-W43', { sentAt: new Date(NOW) }),
+      issue('2026-W42', { skipped: 'quiet' }),
+      issue('2026-W41', { recipients: 0 }), // claimed, nothing booked (failed send, no transport)
+    ],
+  });
+  assert.equal(await issueState(db, '2026-W45'), 'open');
+  assert.equal(await issueState(db, '2026-W44'), 'held');
+  assert.equal(await issueState(db, '2026-W43'), 'sent');
+  assert.equal(await issueState(db, '2026-W42'), 'other');
+  assert.equal(await issueState(db, '2026-W41'), 'other');
+});
+
+test('applyHoldAction: hold, lift and the races — the page must never say „angehalten" when the send won', async () => {
+  const SUN = Date.parse('2026-12-20T16:30:00.000Z'); // Sunday 17:30 Berlin, issue 2026-W51
+  const TUE = Date.parse('2026-12-22T10:00:00.000Z');
+  const { db, data } = fakeDb();
+  assert.deepEqual(await applyHoldAction(db, 'hold', SUN), { ok: true, week: '2026-W51', state: 'held', changed: true });
+  assert.deepEqual(await applyHoldAction(db, 'hold', SUN + HOUR), { ok: true, week: '2026-W51', state: 'held', changed: false }); // second press
+  assert.deepEqual(await applyHoldAction(db, 'lift', SUN + 2 * HOUR), { ok: true, week: '2026-W51', state: 'open', changed: true });
+  assert.deepEqual(await applyHoldAction(db, 'lift', SUN + 2 * HOUR), { ok: true, week: '2026-W51', state: 'open', changed: false }); // nothing to lift
+  assert.equal(data[KIEZ_BRIEF_COLLECTION].length, 0);
+
+  // The send won the same second: the hold press learns „sent", and the row is untouched.
+  await claimIssue(db, '2026-W51', SUN, false);
+  await markIssue(db, '2026-W51', { sentAt: new Date(SUN), recipients: 5 });
+  assert.deepEqual(await applyHoldAction(db, 'hold', SUN + 1000), { ok: true, week: '2026-W51', state: 'sent', changed: false });
+  assert.deepEqual(await applyHoldAction(db, 'lift', SUN + 1000), { ok: true, week: '2026-W51', state: 'sent', changed: false });
+  assert.equal(data[KIEZ_BRIEF_COLLECTION][0].skipped, undefined);
+
+  // Any other weekday: issueWeek would name next week's issue.
+  assert.deepEqual(await applyHoldAction(db, 'hold', TUE), { ok: false, error: 'wrong_day' });
+  assert.deepEqual(await applyHoldAction(db, 'lift', TUE), { ok: false, error: 'wrong_day' });
+  assert.equal(data[KIEZ_BRIEF_COLLECTION].length, 1);
+});
+
+test('applyHoldAction: Monday uses the same week as Sunday (a hold also blocks the fallback)', async () => {
+  const MON = Date.parse('2026-12-21T05:00:00.000Z'); // Monday 06:00 Berlin
+  const { db } = fakeDb();
+  assert.deepEqual(await applyHoldAction(db, 'hold', MON), { ok: true, week: '2026-W51', state: 'held', changed: true });
+  assert.equal(await claimIssue(db, '2026-W51', MON, true), false);
 });
