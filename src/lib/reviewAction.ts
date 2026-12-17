@@ -53,7 +53,7 @@ export async function processReviewAction(
     );
     authorIsAdmin = author?.role === 'admin';
   }
-  const { action, closedOnly } = effectiveReviewAction(requestedAction, authorIsAdmin ? 'admin' : undefined);
+  const { action, closedOnly } = effectiveReviewAction(requestedAction, authorIsAdmin ? 'admin' : undefined, flaggedContent.source);
 
   const isRejection = action === 'reject';
   const hasWarning = action === 'approve_with_warning';
@@ -151,7 +151,9 @@ export async function processReviewAction(
             // Blog post = MDX file: no parent document to $addToSet into, only the
             // „replied" notification to the post's author (or the admin).
             const parent = await findBlogCommentParent(db, parentPostId);
-            if (parent?.author && !flaggedAny.fromEdit) {
+            // A REPORTED comment was published — and announced — before the report: closing the
+            // report must not say „replied" a second time (mentions + forum subscribers skip it too).
+            if (parent?.author && !flaggedAny.fromEdit && flaggedContent.source !== 'user_report') {
               await notify({
                 userId: parent.author,
                 type: 'comment',
@@ -174,7 +176,7 @@ export async function processReviewAction(
             // The comment just became visible — fire the "someone replied"
             // notification that create.ts skipped while it was pending. A flagged
             // EDIT (`fromEdit`) was already announced when the comment was created.
-            if (parentDoc?.author && !flaggedAny.fromEdit) {
+            if (parentDoc?.author && !flaggedAny.fromEdit && flaggedContent.source !== 'user_report') {
               await notify({
                 userId: String(parentDoc.author),
                 type: 'comment',
