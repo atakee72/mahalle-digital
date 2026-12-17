@@ -336,6 +336,8 @@
         caught.message === 'edit_blocked_by_moderation'
       ) {
         inlineError = $t['compose.error.editBlocked'] as string;
+      } else if (isEditing && caught instanceof Error && caught.message === 'resubmit_unchanged') {
+        inlineError = $t['compose.error.resubmitUnchanged'] as string;
       } else {
         inlineError =
           caught instanceof Error ? caught.message : 'Veröffentlichen fehlgeschlagen.';

@@ -12,6 +12,8 @@ import { requireMemberSession } from '../../../../lib/auth';
 import { moderateText, checkSpamWithGPT, checkImagesWithGPT, createFlaggedContentRecord, mergeModerationResults } from '../../../../lib/moderation';
 import { alertModerationFlagged } from '../../../../lib/adminAlerts';
 import { shapePostForViewer } from '../../../../lib/forum/commentLike';
+import { resubmitOutcome, postChanged } from '../../../../lib/moderation/resubmitRule';
+import { resolveRejectedRows, insertResubmissionRow } from '../../../../lib/moderation/resubmitStore';
 
 export const PUT: APIRoute = async ({ request, params }) => {
   try {
@@ -58,9 +60,33 @@ export const PUT: APIRoute = async ({ request, params }) => {
     // Block edits while the recommendation is under moderation
     // (pending) or carries a warning label. Mirrors the comment-edit
     // and topic-edit gates.
-    if (existingRecommendation.moderationStatus !== 'approved' || existingRecommendation.hasWarningLabel) {
+    // A REJECTED item (no warning label) may be edited since 2026-12-17: the member's edit goes
+    // back to the queue, the admin's republishes it (src/lib/moderation/resubmitRule.ts).
+    const isAdmin = session.user.role === 'admin';
+    const bodyProvided = typeof body === 'string';
+    const parsedBroadcast = bodyProvided ? applyBroadcast(body, isAdmin) : null;
+    const cleanBody = parsedBroadcast ? parsedBroadcast.body : body;
+    const outcome = resubmitOutcome({
+      moderationStatus: existingRecommendation.moderationStatus,
+      hasWarningLabel: existingRecommendation.hasWarningLabel,
+      isAdmin,
+      // an omitted title/body/images keeps the stored value, so it is no change
+      changed: postChanged(existingRecommendation, {
+        title: title ?? existingRecommendation.title,
+        body: cleanBody ?? existingRecommendation.body,
+        tags,
+        images
+      })
+    });
+    if (outcome === 'blocked') {
       return new Response(JSON.stringify({ error: 'edit_blocked_by_moderation' }), {
         status: 403,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+    if (outcome === 'unchanged') {
+      return new Response(JSON.stringify({ error: 'resubmit_unchanged' }), {
+        status: 400,
         headers: { 'Content-Type': 'application/json' }
       });
     }
@@ -74,10 +100,6 @@ export const PUT: APIRoute = async ({ request, params }) => {
 
     // „@alle" Admin-Hinweis (2026-09-22): admin-only broadcast. body may be
     // omitted on a title-only edit — only parse when it was actually sent.
-    const isAdmin = session.user.role === 'admin';
-    const bodyProvided = typeof body === 'string';
-    const parsedBroadcast = bodyProvided ? applyBroadcast(body, isAdmin) : null;
-    const cleanBody = parsedBroadcast ? parsedBroadcast.body : body;
     // undefined = body wasn't sent, don't touch broadcast; null = clear it; object = set it.
     const newBroadcast = parsedBroadcast ? parsedBroadcast.broadcast : undefined;
 
@@ -98,7 +120,11 @@ export const PUT: APIRoute = async ({ request, params }) => {
       const results = (await Promise.all(moderationChecks)).filter(Boolean);
       mergedModerationResult = mergeModerationResults(...results);
     }
-    const newModerationStatus = mergedModerationResult ? 'pending' : existingRecommendation.moderationStatus || 'approved';
+    const newModerationStatus = outcome === 'resubmit'
+      ? 'pending'
+      : outcome === 'republish'
+        ? 'approved'
+        : mergedModerationResult ? 'pending' : existingRecommendation.moderationStatus || 'approved';
 
     const setFields: Record<string, any> = {
       title,
@@ -112,7 +138,7 @@ export const PUT: APIRoute = async ({ request, params }) => {
       updatedAt: new Date(),
       moderationStatus: newModerationStatus
     };
-    if (newModerationStatus === 'pending') setFields.rejectionReason = null;
+    if (newModerationStatus === 'pending' || outcome === 'republish') setFields.rejectionReason = null;
     if (newBroadcast) {
       setFields.broadcast = {
         ...newBroadcast,
@@ -144,7 +170,22 @@ export const PUT: APIRoute = async ({ request, params }) => {
       });
     }
 
-    if (mergedModerationResult) {
+    // A member's edit of a rejected item: ONE queue row whatever the AI said; the old rejected rows are done.
+    let resubmitResult: ReturnType<typeof mergeModerationResults> = null;
+    if (outcome === 'resubmit') {
+      resubmitResult = await insertResubmissionRow(db, {
+        contentType: 'recommendation',
+        contentId: recommendationId,
+        content: { title: title ?? existingRecommendation.title, body: cleanBody ?? existingRecommendation.body, tags },
+        author: { id: userId, name: session.user.name, email: session.user.email },
+        aiResult: mergedModerationResult
+      });
+    }
+    if (outcome === 'resubmit' || outcome === 'republish') {
+      await resolveRejectedRows(db, 'recommendation', recommendationId);
+    }
+
+    if (mergedModerationResult && outcome !== 'resubmit') {
       const flaggedRecord = createFlaggedContentRecord(
         'recommendation',
         { title, body: cleanBody ?? existingRecommendation.body, tags },
@@ -190,11 +231,12 @@ export const PUT: APIRoute = async ({ request, params }) => {
     };
 
     // Flagged edit: say so, like topic edits do
-    if (mergedModerationResult) {
+    const heldResult = resubmitResult ?? mergedModerationResult;
+    if (heldResult) {
       return new Response(
         JSON.stringify({
           recommendation: updatedRecommendation,
-          message: mergedModerationResult.userMessage,
+          message: heldResult.userMessage,
           moderationStatus: 'pending'
         }),
         {

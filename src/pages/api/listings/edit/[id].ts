@@ -10,6 +10,8 @@ import { moderatePost, checkSpamWithGPT, checkImagesWithGPT, createFlaggedConten
 import { canMutateListing } from '../../../../lib/listingActions';
 import { requireMemberSession } from '../../../../lib/auth';
 import { alertModerationFlagged } from '../../../../lib/adminAlerts';
+import { resubmitOutcome, listingChanged } from '../../../../lib/moderation/resubmitRule';
+import { resolveRejectedRows, insertResubmissionRow } from '../../../../lib/moderation/resubmitStore';
 
 export const PUT: APIRoute = async ({ request, params }) => {
   try {
@@ -82,9 +84,30 @@ export const PUT: APIRoute = async ({ request, params }) => {
       updateData.exchangeFor = undefined;
     }
 
+    // A REJECTED listing (2026-12-17, src/lib/moderation/resubmitRule.ts): the member's edit always
+    // goes back to the queue (nothing changed = 400), the admin's republishes it. Real values are
+    // compared here — `contentChanged` below only checks that fields are PRESENT in the body.
+    // The warning-label rule of listings is untouched (a labelled, non-rejected listing stays editable).
+    const isAdmin = session.user.role === 'admin';
+    const wasRejectedAtStart = existingListing.moderationStatus === 'rejected';
+    const outcome = wasRejectedAtStart
+      ? resubmitOutcome({
+          moderationStatus: 'rejected',
+          hasWarningLabel: false,
+          isAdmin,
+          changed: listingChanged(existingListing as unknown as Record<string, unknown>, { ...existingListing, ...updateData })
+        })
+      : 'normal';
+    if (outcome === 'unchanged') {
+      return new Response(JSON.stringify({ error: 'resubmit_unchanged' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+
     // Re-run moderation if content or images changed
     const contentChanged = updateData.title || updateData.description || updateData.descriptionPlainText || updateData.images;
-    if (contentChanged) {
+    if (contentChanged || wasRejectedAtStart) {
       // Pre-edit audit snapshot. If the existing listing has a warning label OR
       // was rejected, freeze its content + warning/rejection state into the
       // listingAuditTrail collection BEFORE running moderation + writing the new
@@ -146,7 +169,18 @@ export const PUT: APIRoute = async ({ request, params }) => {
 
         mergedResult = mergeModerationResults(moderationResult, spamResult, imageResult);
       }
-      if (mergedResult) {
+      if (outcome === 'resubmit') {
+        // Rejected listing, member's edit: pending + ONE queue row whatever the AI said.
+        updateData.moderationStatus = 'pending';
+        updateData.rejectionReason = null;
+        await insertResubmissionRow(db, {
+          contentType: 'marketplace',
+          contentId: id,
+          content: { title, body: plainText, imageUrls: images },
+          author: { id: userId, name: session.user.name, email: session.user.email },
+          aiResult: mergedResult
+        });
+      } else if (mergedResult) {
         updateData.moderationStatus = 'pending';
         // Re-flagged: leave hasWarningLabel + warningText alone (old warning
         // persists until admin reviews the new pending record — matches existing
@@ -189,12 +223,18 @@ export const PUT: APIRoute = async ({ request, params }) => {
       { $set: updateData }
     );
 
+    if (wasRejectedAtStart) {
+      await resolveRejectedRows(db, 'marketplace', id);
+    }
+
     const updatedListing = await listingsCollection.findOne({ _id: new ObjectId(id) });
 
     return new Response(
       JSON.stringify({
         listing: updatedListing,
-        message: 'Listing updated successfully'
+        message: 'Listing updated successfully',
+        // the compose island reads this to pick its flash („wird geprüft“ vs „online“)
+        moderationStatus: updatedListing?.moderationStatus
       }),
       {
         status: 200,

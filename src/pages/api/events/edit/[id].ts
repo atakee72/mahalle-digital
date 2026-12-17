@@ -17,6 +17,8 @@ import { alertModerationFlagged } from '../../../../lib/adminAlerts';
 import { moveChange, originalStart } from '../../../../lib/calendar/eventMove';
 import { normalizeSecondCategory } from '../../../../lib/calendar/categories';
 import { tellAboutMove } from '../../../../lib/calendar/eventMoveNotify';
+import { resubmitOutcome, eventChanged } from '../../../../lib/moderation/resubmitRule';
+import { resolveRejectedRows, insertResubmissionRow } from '../../../../lib/moderation/resubmitStore';
 
 export const PUT: APIRoute = async ({ request, params }) => {
   try {
@@ -63,9 +65,32 @@ export const PUT: APIRoute = async ({ request, params }) => {
     // Block edits while the event is under moderation or warning-labelled.
     // Mirrors the topics-edit gate at /api/topics/edit/[id].ts. Author can
     // delete + recreate if they want to amend.
-    if (existingEvent.moderationStatus !== 'approved' || existingEvent.hasWarningLabel) {
+    // A REJECTED event (no warning label) may be edited since 2026-12-17: the member's edit goes
+    // back to the queue, the admin's republishes it (src/lib/moderation/resubmitRule.ts).
+    const isAdmin = session.user.role === 'admin';
+    const outcome = resubmitOutcome({
+      moderationStatus: existingEvent.moderationStatus,
+      hasWarningLabel: existingEvent.hasWarningLabel,
+      isAdmin,
+      // an omitted field keeps the stored value, so it is no change
+      changed: eventChanged(existingEvent, {
+        title: title ?? existingEvent.title,
+        body: body ?? existingEvent.body,
+        tags: tags ?? existingEvent.tags,
+        location: location ?? existingEvent.location,
+        startDate: startDate ?? existingEvent.startDate,
+        endDate: endDate ?? existingEvent.endDate
+      })
+    });
+    if (outcome === 'blocked') {
       return new Response(JSON.stringify({ error: 'edit_blocked_by_moderation' }), {
         status: 403,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+    if (outcome === 'unchanged') {
+      return new Response(JSON.stringify({ error: 'resubmit_unchanged' }), {
+        status: 400,
         headers: { 'Content-Type': 'application/json' }
       });
     }
@@ -78,7 +103,7 @@ export const PUT: APIRoute = async ({ request, params }) => {
     const nextTags = tags ?? existingEvent.tags ?? [];
     // Admins are exempt from AI moderation (their content is auto-approved —
     // they run the review queue). Skips the OpenAI calls entirely.
-    const skipModeration = session.user.role === 'admin';
+    const skipModeration = isAdmin;
 
     let mergedResult: ReturnType<typeof mergeModerationResults> = null;
     if (!skipModeration) {
@@ -141,8 +166,13 @@ export const PUT: APIRoute = async ({ request, params }) => {
     if (tags !== undefined) updateFields.tags = tags;
 
     // Flip status back to pending if any check flagged; otherwise stay approved.
-    if (mergedResult) {
+    // A rejected event: the member's edit is always held, the admin's republishes it.
+    const held = outcome === 'resubmit' || (outcome !== 'republish' && !!mergedResult);
+    if (held) {
       updateFields.moderationStatus = 'pending';
+      updateFields.rejectionReason = null;
+    } else if (outcome === 'republish') {
+      updateFields.moderationStatus = 'approved';
       updateFields.rejectionReason = null;
     }
 
@@ -165,7 +195,7 @@ export const PUT: APIRoute = async ({ request, params }) => {
       }
     }
     // A held edit hides the event, so the notice waits for the admin's approval.
-    if (moved && mergedResult) updateFields.moveNoticeOwed = moved;
+    if (moved && held) updateFields.moveNoticeOwed = moved;
 
     const updateResult = await eventsCollection.findOneAndUpdate(
       { _id: new ObjectId(eventId) },
@@ -190,12 +220,27 @@ export const PUT: APIRoute = async ({ request, params }) => {
 
     // Everyone who answered or saved the event hears about the move (never throws; a held edit
     // is announced on approval instead).
-    if (moved && !mergedResult) {
+    if (moved && !held) {
       await tellAboutMove(db, updateResult, moved, userId);
     }
 
+    // A member's edit of a rejected event: ONE queue row whatever the AI said; the old rejected rows are done.
+    let resubmitResult: ReturnType<typeof mergeModerationResults> = null;
+    if (outcome === 'resubmit') {
+      resubmitResult = await insertResubmissionRow(db, {
+        contentType: 'event',
+        contentId: eventId,
+        content: { title: nextTitle, body: nextBody, tags: nextTags },
+        author: { id: userId, name: session.user.name, email: session.user.email },
+        aiResult: mergedResult
+      });
+    }
+    if (outcome === 'resubmit' || outcome === 'republish') {
+      await resolveRejectedRows(db, 'event', eventId);
+    }
+
     // Write a new flagged content record so the admin queue surfaces the edit.
-    if (mergedResult) {
+    if (mergedResult && outcome !== 'resubmit') {
       const flaggedCollection = db.collection<FlaggedContent>('flaggedContent');
       const flaggedRecord = createFlaggedContentRecord(
         'event',
@@ -226,11 +271,12 @@ export const PUT: APIRoute = async ({ request, params }) => {
       author
     };
 
-    if (mergedResult) {
+    const heldResult = resubmitResult ?? mergedResult;
+    if (heldResult) {
       return new Response(
         JSON.stringify({
           event: stripLikedBy(updatedEvent as any),
-          message: mergedResult.userMessage,
+          message: heldResult.userMessage,
           moderationStatus: 'pending'
         }),
         {

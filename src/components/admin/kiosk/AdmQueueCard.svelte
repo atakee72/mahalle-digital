@@ -52,6 +52,8 @@
 
   const urgent = $derived(isUrgent(item));
   const isReport = $derived(item.source === 'user_report');
+  // the synthetic category of a resubmission row has no score — the afterReject chip says it
+  const aiCats = $derived((item.flaggedCategories ?? []).filter((c) => c !== 'edited_after_reject'));
   const isNews = $derived(item.contentType === 'news');
   const isComment = $derived(item.contentType === 'comment');
   const busy = $derived(!!actioningLabel);
@@ -81,6 +83,9 @@
       <AdmCheckbox checked={selected} onclick={onToggleSelect} />
       <AdmSourceStrap {item} />
       <AdmTypeChip type={item.contentType} />
+      {#if item.afterReject}
+        <span class="font-dmmono" style="font-size: 10.5px; font-weight: 600; color: var(--k-ink); background: var(--k-ochre); padding: 3px 9px; border-radius: var(--k-radius-sm); border: 1px solid var(--k-ink);">✎ {$t['admin.card.afterReject']}</span>
+      {/if}
       {#if item.contentDeleted}
         <span class="font-dmmono" title={$t['admin.card.contentDeleted']} style="font-size: 10.5px; font-weight: 600; color: var(--k-ink-mute); background: transparent; padding: 3px 9px; border-radius: var(--k-radius-sm); border: 1px dashed var(--k-ink-mute); display: inline-flex; align-items: center; gap: 4px;">⌫ {$t['admin.card.contentDeleted']}</span>
       {/if}
@@ -135,9 +140,9 @@
         <span style="display: inline-flex; align-items: baseline; gap: 6px; font-family: var(--k-font-mono); font-size: 10.5px; color: var(--k-info); background: var(--k-paper-warm); padding: 3px 9px; border-radius: var(--k-radius-sm); border: 1px solid var(--k-info);">
           {$t['admin.card.relevance']} <b style="font-size: 11px;">{Math.round(item.scores.relevance)}/100</b>
         </span>
-      {:else if item.flaggedCategories.length > 0}
+      {:else if aiCats.length > 0}
         <span class="font-dmmono" style="font-size: 10px; color: var(--k-ink-mute); letter-spacing: 0.08em;">{$t['admin.card.flaggedAs']}</span>
-        {#each item.flaggedCategories as cat (cat)}
+        {#each aiCats as cat (cat)}
           <AdmCatChip catKey={cat} score={item.scores?.[cat] ?? 0} />
         {/each}
       {/if}

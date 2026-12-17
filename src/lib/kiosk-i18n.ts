@@ -406,6 +406,7 @@ const de = {
   'state.own.rejected.title': 'Dein Beitrag wurde nicht freigegeben.',
   'state.own.rejected.body':
     'Andere Nachbar:innen sehen ihn nicht. Du siehst ihn weiterhin in deiner Übersicht. Wir behalten ihn intern, falls du dich an die Moderation wenden möchtest.',
+  'state.own.rejected.resubmit': 'Du kannst ihn bearbeiten und erneut zur Prüfung einreichen.',
   'state.own.reported.title': 'Dein Beitrag wurde von Nachbar:innen gemeldet.',
   'state.own.reported.body':
     'Wir prüfen ihn — er bleibt für alle sichtbar, bis wir entschieden haben.',
@@ -490,6 +491,7 @@ const de = {
   'compose.toast.editApproved': 'Aktualisiert.',
   'compose.error.editBlocked':
     'Du kannst diesen Termin gerade nicht bearbeiten.',
+  'compose.error.resubmitUnchanged': 'Nichts geändert — bitte bearbeite den Termin, bevor du ihn erneut einreichst.',
 
   // Community report modal (shared across forum + calendar surfaces).
   'report.modal.title': 'Inhalt melden',
@@ -783,6 +785,7 @@ const de = {
   'cal.deeplink.notFound': 'Der geteilte Termin wurde nicht gefunden.',
   'cal.detail.delete.done': 'Termin gelöscht.',
   'detail.edit.blocked': 'Bearbeiten gesperrt während der Prüfung',
+  'detail.edit.unchanged': 'Nichts geändert — bitte bearbeite den Text, bevor du ihn erneut einreichst.',
   'cal.detail.close': 'schließen',
   'cal.detail.loginPrompt': 'Anmelden, um zuzusagen.',
   'cal.detail.verifiziert': 'verifiziert im Kiez',
@@ -1066,6 +1069,7 @@ const de = {
   'market.compose.draft.savedHint': 'Entwurf gespeichert — liegt unter „Meine Anzeigen“ → Entwürfe.',
   'market.compose.draft.viewLink': 'Zu Meine Anzeigen →',
   'market.compose.draft.incomplete': 'Entwurf unvollständig — es fehlt noch:',
+  'market.compose.error.unchanged': 'Nichts geändert — bitte bearbeite die Anzeige, bevor du sie erneut einreichst.',
 
   // Live preview pane.
   'market.compose.preview.waiting': '★ VORSCHAU WARTET',
@@ -1523,6 +1527,8 @@ const de = {
   'admin.strap.news': 'EINGEREICHT',
   'admin.card.by': 'von',
   'admin.card.contentDeleted': 'Vom Autor gelöscht',
+  'admin.card.afterReject': 'nach Ablehnung bearbeitet',
+  'admin.cat.edited_after_reject': 'nach Ablehnung bearbeitet',
   'admin.card.flaggedAs': 'MARKIERT ALS',
   'admin.card.reportedFor': 'GEMELDET WEGEN',
   'admin.card.relevance': 'KI-Relevanz',
@@ -2655,6 +2661,7 @@ const en: Dict = {
   'state.own.rejected.title': "Your post wasn't approved.",
   'state.own.rejected.body':
     "Other neighbours can't see it. You still see it in your own view. We keep it internally in case you want to reach out to moderation.",
+  'state.own.rejected.resubmit': 'You can edit it and submit it for review again.',
   'state.own.reported.title': 'Your post was flagged by neighbors.',
   'state.own.reported.body':
     "We're reviewing it — it stays visible to everyone until we've decided.",
@@ -2735,6 +2742,7 @@ const en: Dict = {
   'compose.toast.editPending': 'Your changes are under review.',
   'compose.toast.editApproved': 'Updated.',
   'compose.error.editBlocked': "You can't edit this event right now.",
+  'compose.error.resubmitUnchanged': 'Nothing changed — please edit the event before you resubmit it.',
 
   'report.modal.title': 'Report content',
   'report.modal.subtitle': "You're reporting:",
@@ -3019,6 +3027,7 @@ const en: Dict = {
   'cal.deeplink.notFound': 'The shared event could not be found.',
   'cal.detail.delete.done': 'Event deleted.',
   'detail.edit.blocked': 'Edits blocked during review',
+  'detail.edit.unchanged': 'Nothing changed — please edit the text before you resubmit it.',
   'cal.detail.close': 'close',
   'cal.detail.loginPrompt': 'Sign in to RSVP.',
   'cal.detail.verifiziert': 'verified in the Kiez',
@@ -3273,6 +3282,7 @@ const en: Dict = {
   'market.compose.draft.savedHint': 'Draft saved — it’s under “My listings” → Drafts.',
   'market.compose.draft.viewLink': 'Go to My listings →',
   'market.compose.draft.incomplete': 'Draft incomplete — still missing:',
+  'market.compose.error.unchanged': 'Nothing changed — please edit the listing before you resubmit it.',
 
   'market.compose.preview.waiting': '★ PREVIEW WAITING',
   'market.compose.preview.live': '★ LIVE PREVIEW',
@@ -3710,6 +3720,8 @@ const en: Dict = {
   'admin.strap.news': 'SUBMITTED',
   'admin.card.by': 'by',
   'admin.card.contentDeleted': 'Deleted by author',
+  'admin.card.afterReject': 'edited after reject',
+  'admin.cat.edited_after_reject': 'edited after reject',
   'admin.card.flaggedAs': 'FLAGGED AS',
   'admin.card.reportedFor': 'REPORTED FOR',
   'admin.card.relevance': 'AI relevance',

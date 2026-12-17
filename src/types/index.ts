@@ -342,6 +342,11 @@ export interface FlaggedContent {
   /** reject on an admin author's content: hidden, but no strike / profile card / bell line */
   quietForAdminAuthor?: boolean;
   rejectionReason?: string;
+  /** queue row of a resubmission: the author edited the item after it was rejected */
+  afterReject?: boolean;
+  /** rejected row whose item was edited afterwards: the profile card „Abgelehnte Inhalte" leaves it out */
+  resolvedByEdit?: boolean;
+  resolvedByEditAt?: Date;
 
   // Set when the author self-deletes the content while a report/flag is open.
   // The record STAYS in the queue (reviewStatus unchanged) and stays strikeable

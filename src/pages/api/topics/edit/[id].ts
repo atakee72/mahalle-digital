@@ -12,6 +12,8 @@ import { moderateText, checkSpamWithGPT, checkImagesWithGPT, createFlaggedConten
 import { requireMemberSession } from '../../../../lib/auth';
 import { alertModerationFlagged } from '../../../../lib/adminAlerts';
 import { shapePostForViewer } from '../../../../lib/forum/commentLike';
+import { resubmitOutcome, postChanged } from '../../../../lib/moderation/resubmitRule';
+import { resolveRejectedRows, insertResubmissionRow } from '../../../../lib/moderation/resubmitStore';
 
 export const PUT: APIRoute = async ({ request, params }) => {
   try {
@@ -73,9 +75,23 @@ export const PUT: APIRoute = async ({ request, params }) => {
     // looking at the original, and warning-labelled content shouldn't
     // bypass its label via an edit. Author can delete + recreate if
     // they want to amend.
-    if (existingTopic.moderationStatus !== 'approved' || existingTopic.hasWarningLabel) {
+    // A REJECTED item (no warning label) may be edited since 2026-12-17: the member's edit goes
+    // back to the queue, the admin's republishes it (src/lib/moderation/resubmitRule.ts).
+    const outcome = resubmitOutcome({
+      moderationStatus: existingTopic.moderationStatus,
+      hasWarningLabel: existingTopic.hasWarningLabel,
+      isAdmin,
+      changed: postChanged(existingTopic, { title, body: cleanBody, tags, images })
+    });
+    if (outcome === 'blocked') {
       return new Response(JSON.stringify({ error: 'edit_blocked_by_moderation' }), {
         status: 403,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+    if (outcome === 'unchanged') {
+      return new Response(JSON.stringify({ error: 'resubmit_unchanged' }), {
+        status: 400,
         headers: { 'Content-Type': 'application/json' }
       });
     }
@@ -110,9 +126,13 @@ export const PUT: APIRoute = async ({ request, params }) => {
     }
 
     // Determine new moderation status
-    const newModerationStatus = mergedModerationResult
+    const newModerationStatus = outcome === 'resubmit'
       ? 'pending'
-      : existingTopic.moderationStatus || 'approved';
+      : outcome === 'republish'
+        ? 'approved'
+        : mergedModerationResult
+          ? 'pending'
+          : existingTopic.moderationStatus || 'approved';
 
     // Create edit history entry
     const editHistoryEntry: EditHistory = {
@@ -137,7 +157,7 @@ export const PUT: APIRoute = async ({ request, params }) => {
     };
 
     // Clear rejection reason if going back to pending (new review needed)
-    if (newModerationStatus === 'pending') {
+    if (newModerationStatus === 'pending' || outcome === 'republish') {
       updateData.rejectionReason = null;
     }
 
@@ -166,8 +186,23 @@ export const PUT: APIRoute = async ({ request, params }) => {
       { returnDocument: 'after' }
     );
 
+    // A member's edit of a rejected item: ONE queue row whatever the AI said; the old rejected rows are done.
+    let resubmitResult: ReturnType<typeof mergeModerationResults> = null;
+    if (outcome === 'resubmit') {
+      resubmitResult = await insertResubmissionRow(db, {
+        contentType: 'topic',
+        contentId: topicId,
+        content: { title, body: cleanBody, tags },
+        author: { id: userId, name: session.user.name, email: session.user.email },
+        aiResult: mergedModerationResult
+      });
+    }
+    if (outcome === 'resubmit' || outcome === 'republish') {
+      await resolveRejectedRows(db, 'topic', topicId);
+    }
+
     // If content was flagged during edit, create a new flagged content record
-    if (mergedModerationResult) {
+    if (mergedModerationResult && outcome !== 'resubmit') {
       const flaggedCollection = db.collection<FlaggedContent>('flaggedContent');
       const flaggedRecord = createFlaggedContentRecord(
         'topic',
@@ -229,11 +264,12 @@ export const PUT: APIRoute = async ({ request, params }) => {
     };
 
     // Return appropriate response based on moderation result
-    if (mergedModerationResult) {
+    const heldResult = resubmitResult ?? mergedModerationResult;
+    if (heldResult) {
       return new Response(
         JSON.stringify({
           topic: updatedTopic,
-          message: mergedModerationResult.userMessage,
+          message: heldResult.userMessage,
           moderationStatus: 'pending'
         }),
         {

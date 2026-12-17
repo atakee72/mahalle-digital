@@ -43,7 +43,8 @@ if (!isOwner(event.author, session.user.id)) {
   return Astro.redirect('/calendar', 302);
 }
 
-if (event.moderationStatus !== 'approved' || event.hasWarningLabel) {
+// A rejected event without a warning label may be edited (it goes back to the queue, 2026-12-17).
+if (!(event.moderationStatus === 'approved' || event.moderationStatus === 'rejected') || event.hasWarningLabel) {
   // Mirror the API 403. Show a flash on the calendar so the author
   // sees why they bounced.
   return Astro.redirect('/calendar?edit_blocked=1', 302);

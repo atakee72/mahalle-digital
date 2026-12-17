@@ -144,7 +144,7 @@
       <tbody>
         {#each items as item, i (item._id ?? i)}
           {@const sub = subText(item)}
-          {@const cats = item.flaggedCategories ?? []}
+          {@const cats = (item.flaggedCategories ?? []).filter((c) => c !== 'edited_after_reject')}
           <tr style="border-bottom: {i < items.length - 1 ? '1px dashed var(--k-rule)' : 'none'}; vertical-align: top;">
             {#if visible('date')}
               <td class="font-dmmono" style="padding: 12px 14px; font-size: 10.5px; color: var(--k-ink-mute); white-space: nowrap;">
@@ -174,6 +174,9 @@
             {#if visible('flagged')}
               <td style="padding: 12px 14px;">
                 <div style="display: flex; gap: 5px; flex-wrap: wrap;">
+                  {#if item.afterReject}
+                    <span class="font-dmmono" style="font-size: 10px; font-weight: 600; color: var(--k-ink); background: var(--k-ochre); padding: 2px 8px; border-radius: var(--k-radius-sm); border: 1px solid var(--k-ink);">✎ {$t['admin.card.afterReject']}</span>
+                  {/if}
                   {#if item.reportReason}
                     <span class="font-dmmono" style="font-size: 10px; font-weight: 500; color: var(--k-ink); background: var(--k-ochre); padding: 2px 8px; border-radius: var(--k-radius-sm); border: 1px solid var(--k-ink);">{$t[`admin.report.${item.reportReason}` as keyof typeof $t]}</span>
                   {:else}

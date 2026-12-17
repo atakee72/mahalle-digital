@@ -23,7 +23,7 @@
 
   type State = 'pending' | 'rejected' | 'reported';
 
-  let { state, reason, compact = false } = $props<{
+  let { state, reason, compact = false, canResubmit = false } = $props<{
     state: State;
     /** Admin's rejection note, when state === 'rejected' and the
      *  reviewer typed one. Rendered below the generic body as an
@@ -37,6 +37,9 @@
      *  inside a normal grid slot. The detail/standalone usages stay
      *  on the full layout. */
     compact?: boolean;
+    /** Rejected + the author may edit it (it goes back to the queue on save, 2026-12-17):
+     *  adds one line saying so. */
+    canResubmit?: boolean;
   }>();
 
   // Icon glyph + disc colour per state. These triple-up with the
@@ -102,6 +105,11 @@
     >
       {$t[bodyKey]}
     </p>
+    {#if !compact && state === 'rejected' && canResubmit}
+      <p class="font-bricolage text-ink-soft mt-1.5 text-[12.5px] leading-relaxed">
+        {$t['state.own.rejected.resubmit']}
+      </p>
+    {/if}
     {#if !compact && state === 'rejected' && reason}
       <blockquote
         class="mt-2 pl-3 border-l-2 border-danger/60 font-instrument italic text-[13px] text-ink leading-snug"

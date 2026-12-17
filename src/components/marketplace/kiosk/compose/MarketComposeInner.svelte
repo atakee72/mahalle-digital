@@ -320,6 +320,11 @@
       // user on the form with a missing-field hint instead of a generic error.
       if (res.status === 400) {
         const data = await res.json().catch(() => ({}));
+        if (data.error === 'resubmit_unchanged') {
+          publishing = false;
+          showError($t['market.compose.error.unchanged'] as string);
+          return;
+        }
         const missing = Array.isArray(data.missingFields) ? data.missingFields.join(', ') : '';
         publishing = false;
         showError(

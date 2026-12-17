@@ -133,12 +133,12 @@
     return moveWhenLabel(from, from, wholeDay, $locale === 'en' ? 'en' : 'de');
   });
 
-  // Edit allowed only when the event is approved and not warning-labelled
+  // Edit allowed when the event is approved or rejected (a rejected one goes back to the queue, 2026-12-17) and not warning-labelled
   // — mirrors the API gate at /api/events/edit/[id].ts and the forum's
   // canEdit derive at ForumPostDetail.svelte:516-535.
   const canEdit = $derived(
     isAuthor &&
-      event?.moderationStatus === 'approved' &&
+      (event?.moderationStatus === 'approved' || event?.moderationStatus === 'rejected') &&
       !event?.hasWarningLabel
   );
 
@@ -517,7 +517,7 @@
              so copy + visuals match across surfaces. -->
         {#if ownState}
           <div class="mb-4">
-            <OwnStatusBanner state={ownState} reason={event.rejectionReason} />
+            <OwnStatusBanner state={ownState} reason={event.rejectionReason} canResubmit={canEdit} />
           </div>
         {/if}
 

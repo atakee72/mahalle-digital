@@ -132,6 +132,8 @@ export interface FlaggedItem {
   // Set when the author self-deleted the content while this flag was open —
   // the record stays in the queue, reviewed/struck from the stored snapshot.
   contentDeleted?: boolean;
+  /** resubmission row: the author edited the item after it was rejected */
+  afterReject?: boolean;
 
   // Review status
   reviewStatus: AdmReviewStatus;

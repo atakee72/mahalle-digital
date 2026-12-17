@@ -50,6 +50,8 @@
 
   const urgent = $derived(isUrgent(item));
   const isReport = $derived(item.source === 'user_report');
+  // the synthetic category of a resubmission row has no score — the afterReject chip says it
+  const aiCats = $derived((item.flaggedCategories ?? []).filter((c) => c !== 'edited_after_reject'));
   const isComment = $derived(item.contentType === 'comment');
   const busy = $derived(!!actioningLabel);
 
@@ -77,6 +79,9 @@
     <div style="display: flex; align-items: center; gap: 7px; padding: 10px 14px; flex-wrap: wrap; border-bottom: 1px dashed var(--k-rule);">
       <AdmSourceStrap {item} />
       <AdmTypeChip type={item.contentType} />
+      {#if item.afterReject}
+        <span class="font-dmmono" style="font-size: 9.5px; font-weight: 600; color: var(--k-ink); background: var(--k-ochre); padding: 2px 7px; border-radius: var(--k-radius-sm); border: 1px solid var(--k-ink);">✎ {$t['admin.card.afterReject']}</span>
+      {/if}
       {#if item.contentDeleted}
         <span class="font-dmmono" title={$t['admin.card.contentDeleted']} style="font-size: 9.5px; font-weight: 600; color: var(--k-ink-mute); background: transparent; padding: 2px 7px; border-radius: var(--k-radius-sm); border: 1px dashed var(--k-ink-mute); display: inline-flex; align-items: center; gap: 3px;">⌫ {$t['admin.card.contentDeleted']}</span>
       {/if}
@@ -102,7 +107,7 @@
             <span class="font-dmmono" style="font-size: 10px; font-weight: 500; color: var(--k-ink); background: var(--k-ochre); padding: 2px 8px; border-radius: var(--k-radius-sm); border: 1px solid var(--k-ink);">{$t[`admin.report.${item.reportReason}` as keyof typeof $t]}</span>
           {/if}
         {:else}
-          {#each item.flaggedCategories as cat (cat)}
+          {#each aiCats as cat (cat)}
             <AdmCatChip catKey={cat} score={item.scores?.[cat] ?? 0} />
           {/each}
         {/if}

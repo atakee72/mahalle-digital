@@ -19,7 +19,7 @@ export const GET: APIRoute = async ({ request }) => {
   // rows rejected before 2026-12-17, which carry no `quietForAdminAuthor` mark.
   const rejectedDocs = user.role === 'admin' ? [] : await db.collection('flaggedContent')
     .find(
-      { authorId: userId, reviewStatus: 'rejected', quietForAdminAuthor: { $ne: true } },
+      { authorId: userId, reviewStatus: 'rejected', quietForAdminAuthor: { $ne: true }, resolvedByEdit: { $ne: true } },
       { projection: { contentType: 1, title: 1, rejectionReason: 1, reviewedAt: 1, updatedAt: 1 } }
     )
     .sort({ reviewedAt: -1 })

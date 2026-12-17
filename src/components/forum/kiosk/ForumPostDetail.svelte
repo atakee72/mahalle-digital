@@ -154,7 +154,10 @@
     { k: 'announcement',   labelKey: 'compose.type.announcement',   colorVar: '--k-teal' }
   ];
   // Official announcements never change kind (admin dashboard + pin lifecycle).
-  const canChangeKind = $derived(!(kind === 'announcement' && isOfficial));
+  // A rejected post cannot change kind (the move route refuses it) — it can only be edited and resubmitted.
+  const canChangeKind = $derived(
+    !(kind === 'announcement' && isOfficial) && topic.moderationStatus !== 'rejected'
+  );
 
   let now = $state(new Date());
   $effect(() => {
@@ -229,13 +232,13 @@
   );
 
   // Edit gate. Mirrors the server-side check in
-  // /api/{collection}/edit/[id].ts — edit is only allowed when the post
-  // is fully approved AND not carrying a warning label. In-review or
-  // warning-labelled content can't be silently rewritten while
-  // moderators are still looking at the original.
+  // /api/{collection}/edit/[id].ts — edit is allowed when the post is approved
+  // or REJECTED (a rejected post goes back to the queue on save, 2026-12-17)
+  // AND not carrying a warning label. In-review or warning-labelled content
+  // can't be silently rewritten while moderators are still looking at it.
   const canEdit = $derived(
     isAuthor &&
-      topic.moderationStatus === 'approved' &&
+      (topic.moderationStatus === 'approved' || topic.moderationStatus === 'rejected') &&
       !topic.hasWarningLabel
   );
 
@@ -441,7 +444,9 @@
               ? ($t['detail.edit.banned'] as string)
               : err.error === 'edit_blocked_by_moderation'
                 ? ($t['detail.edit.blocked'] as string)
-                : ($t['detail.edit.error'] as string)
+                : err.error === 'resubmit_unchanged'
+                  ? ($t['detail.edit.unchanged'] as string)
+                  : ($t['detail.edit.error'] as string)
           );
         }
         const json = await res.json();
@@ -688,7 +693,7 @@
       {/if}
       {#if showRejectedBanner}
         <div class="mb-4">
-          <OwnStatusBanner state="rejected" reason={topic.rejectionReason} />
+          <OwnStatusBanner state="rejected" reason={topic.rejectionReason} canResubmit={canEdit} />
         </div>
       {/if}
 
