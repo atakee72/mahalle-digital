@@ -97,7 +97,9 @@ export async function processReviewAction(
         updateData.fetchDate = new Date().toISOString().split('T')[0];
       }
 
-      if (isRejection && options?.rejectionReason) {
+      // A quiet reject (admin author) keeps the typed text on the queue row only: on the content
+      // it would be shown back to the admin as „the reason" on the item's own page.
+      if (isRejection && !quiet && options?.rejectionReason) {
         updateData.rejectionReason = options.rejectionReason;
       }
 

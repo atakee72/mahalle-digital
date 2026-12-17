@@ -183,13 +183,16 @@ export const POST: APIRoute = async ({ request }) => {
         await alertReport({ contentType, title: contentSnapshot.title, reason: REPORT_REASON_LABELS[reason] || reason });
       }
 
-      if (authorId && ObjectId.isValid(authorId)) {
-        const existingAuthor = await db.collection('users').findOne(
-          { _id: new ObjectId(authorId) },
-          { projection: { role: 1 } }
-        );
-        if (existingAuthor?.role === 'admin') await notifyAdminAuthorReported(authorId);
-      }
+      // best-effort: the report is already counted, a failed lookup must not turn it into a 500
+      try {
+        if (authorId && ObjectId.isValid(authorId)) {
+          const existingAuthor = await db.collection('users').findOne(
+            { _id: new ObjectId(authorId) },
+            { projection: { role: 1 } }
+          );
+          if (existingAuthor?.role === 'admin') await notifyAdminAuthorReported(authorId);
+        }
+      } catch { /* the bell line is optional */ }
 
       return new Response(JSON.stringify({
         success: true,

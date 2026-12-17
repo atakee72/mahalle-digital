@@ -11,11 +11,13 @@ export const GET: APIRoute = async ({ request }) => {
   const db = await connectDB();
   const user = await db.collection('users').findOne(
     { _id: new ObjectId(userId) },
-    { projection: { moderationStrikes: 1, isBanned: 1, bannedAt: 1 } }
+    { projection: { moderationStrikes: 1, isBanned: 1, bannedAt: 1, role: 1 } }
   );
   if (!user) return new Response(JSON.stringify({ error: 'Not found' }), { status: 404 });
 
-  const rejectedDocs = await db.collection('flaggedContent')
+  // An admin account has no „Abgelehnte Inhalte" card at all (no strikes either): this also covers
+  // rows rejected before 2026-12-17, which carry no `quietForAdminAuthor` mark.
+  const rejectedDocs = user.role === 'admin' ? [] : await db.collection('flaggedContent')
     .find(
       { authorId: userId, reviewStatus: 'rejected', quietForAdminAuthor: { $ne: true } },
       { projection: { contentType: 1, title: 1, rejectionReason: 1, reviewedAt: 1, updatedAt: 1 } }
