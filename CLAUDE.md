@@ -7,7 +7,7 @@ Mahalle - A Fullstack Community Web App for Local Neighborhoods. The name means 
 
 `/` is the public landing page („Das Schaufenster": `LandingLayout.astro` + `src/components/landing/LandingPage.svelte`, data from `getLandingData()` in `src/lib/landing.ts`), SSR-gated so a logged-in member is redirected to `/forum`; the forum index lives at `src/pages/forum.astro`. Everything about the landing page (ribbons, the six live phone frames and the rules for changing one, the first-screen layout, the live-first air reading, the promise ticker, rejected trials) is in `src/components/landing/CLAUDE.md`. Two rules that bite: never put a `filter` on the page-tall ribbon layer, and nothing in a frame may show a member's name or warning-labelled content.
 
-**This file was slimmed on 2026-11-16 and again on 2026-12-17.** Long histories moved verbatim into `docs/reference/*.md` and the area `CLAUDE.md` files; each section below names its file, and `docs/reference/README.md` maps every former section to its new place. Read that file before working on the topic.
+**This file holds the rules only.** The long notes and histories are in `docs/reference/*.md` and the area `CLAUDE.md` files; each section below names its file (map: `docs/reference/README.md`). Read the file a section names before working on that topic.
 
 ## Tech Stack
 - **Framework**: Astro 5.x with React 18.2 (hybrid SSR/SSG)
@@ -42,11 +42,11 @@ node scripts/smoke-auth.mjs <base>  # auth smoke: 15 fixed requests — run agai
 
 ```
 src/
-├── components/       # React components (.tsx)
+├── components/       # Svelte islands by area (`<area>/kiosk/`); the only React files are ToastProvider.tsx + ConfirmDialog.tsx
 ├── layouts/          # Astro layouts (KioskLayout, LandingLayout, AuthLayout, AdminLayout, blog/*)
 ├── pages/            # File-based routing
 │   ├── api/          # API routes (serverless functions)
-│   │   ├── auth/     # Registration endpoint
+│   │   ├── auth/     # Registration, password reset, e-mail verification, status + deletion routes
 │   │   ├── topics/   # Forum CRUD
 │   │   ├── events/   # Calendar events CRUD
 │   │   ├── announcements/
@@ -95,7 +95,7 @@ src/
 - **The gate lives in `src/middleware.ts`** (SSR requests only):
   - `GATED_PAGES` (prefix match → `302 /login?redirect=<path+search>`): `/forum`, `/topics`, `/announcements`, `/recommendations`, `/calendar`, `/events`, `/newsboard`, `/marketplace`, `/bookmarks`, `/search`, `/steckbrief`, `/nachbarn`, `/entwuerfe`, `/kiez-brief`.
   - `GATED_APIS` (prefix match → `401 { error: 'Unauthorized' }`): `/api/topics`, `/api/announcements`, `/api/recommendations`, `/api/events`, `/api/news`, `/api/comments`, `/api/listings`, `/api/users`, `/api/search`.
-  - `API_ALLOWLIST`: `/api/news/fetch-daily` (authenticates with its own `CRON_SECRET` Bearer header).
+  - `API_ALLOWLIST`: `/api/news/fetch-daily` (authenticates with its own `CRON_SECRET` Bearer header) and `/api/hooks/sentry` (its own webhook secret).
 - The marketplace is members-only by decision; `/profile` is ungated and renders its own logged-out state.
 - **`?redirect=`** targets go through the shared pure `safeInternalPath()` (`src/lib/auth/safeRedirect.ts`) on both the server and the login island — never a hand-written `startsWith` check.
 - PAGE requests on a `*.vercel.app` host are 308-redirected to mahalle.digital on PRODUCTION deployments only, never `/api/*` (the Vercel cron calls the deployment URL). `/landing` → `/` (301).
@@ -111,7 +111,7 @@ A read-only copy for recruiters, never prod: the git branch `demo` (always a com
 - Full notes (go-live steps, probes, first-night fixes): `src/components/demo/CLAUDE.md`; spec `docs/superpowers/specs/2026-10-26-demo-instance-and-engineering-tour-design.md`.
 
 ### API Routes
-Member write routes in `src/pages/api/` (create/edit/upload/draft/submit/report/move, 22 files since 2026-09-30; plus the 6 self-delete routes since 2026-09-30) open with ONE helper:
+Member write routes in `src/pages/api/` (create/edit/upload/draft/submit/report/move and the self-delete routes) open with ONE helper:
 ```typescript
 import type { APIRoute } from 'astro';
 import { requireMemberSession } from '../../../lib/auth';
@@ -185,7 +185,7 @@ Server notes: `src/pages/api/news/CLAUDE.md`; UI notes: `src/components/newsboar
 - Covers: a photo or a drawn plate (HTML/CSS, screenshotted); `coverFit: "full"` shows any aspect ratio.
 
 ### Onboarding Tour („Die Führung")
-**v1 shipped** (Aug 2026): spotlight tour in per-surface chapters — engine overlay (`src/components/tour/`, mounted in `KioskLayout`), storage `users.tours` + `tourHelloDismissedAt` via `GET/POST /api/profile/tour`. **Phase 2 shipped 2026-08-10** (incl. depth pass, `TOUR_DEPTH_ANSWERS.md`): all seven chapters live — Forum (7 stops) → Kalender (6) → Marktplatz (5) → Kurier (5) → Kiez-Daten (3) → Blog (3) → Profil (3, final card, chain ends here) — 32 stops total. CD set 7·5·5·5·3·3·3 as the rhythm and said don't fill further; Kalender's 6th (month nav, 2026-08-12) is a deliberate user-approved exception — treat the caps as still binding. Ochre chrome; scrim is a box-shadow hole (stacking-context-proof — deliberate deviation from the handoff's z-index mechanism). Full notes: `src/components/tour/CLAUDE.md` (five engine duties, entrance rules, phase-2 engine additions, how to add a chapter). Remaining tour work is only the deferred code minors (LS bleed, focus restore, atomic POST, stale tail) — unchanged, still open.
+**v1 shipped** (Aug 2026): spotlight tour in per-surface chapters — engine overlay (`src/components/tour/`, mounted in `KioskLayout`), storage `users.tours` + `tourHelloDismissedAt` via `GET/POST /api/profile/tour`. **Phase 2 shipped 2026-08-10** (incl. depth pass, `design/handoffs/TOUR_DEPTH_ANSWERS.md`): all seven chapters live — Forum (7 stops) → Kalender (6) → Marktplatz (5) → Kurier (5) → Kiez-Daten (3) → Blog (3) → Profil (3, final card, chain ends here) — 32 stops total. CD set 7·5·5·5·3·3·3 as the rhythm and said don't fill further; Kalender's 6th (month nav, 2026-08-12) is a deliberate user-approved exception — treat the caps as still binding. Ochre chrome; scrim is a box-shadow hole (stacking-context-proof — deliberate deviation from the handoff's z-index mechanism). Full notes: `src/components/tour/CLAUDE.md` (five engine duties, entrance rules, phase-2 engine additions, how to add a chapter). Remaining tour work is only the deferred code minors (LS bleed, focus restore, atomic POST, stale tail) — unchanged, still open.
 
 ### PWA shell (notification center R2, Aug 2026)
 `public/manifest.webmanifest` + `public/icons/` + a push-only `public/sw.js` make Mahalle installable (home-screen install, incl. iOS) and let the service worker deliver web push when the tab is backgrounded or closed. **No offline caching** — locked 2026-08-06, deliberate: this is a push delivery mechanism, not an offline-first app. `sw.js` must never gain a `fetch` handler. Client opt-in lives in `src/lib/pushClient.ts`; see the `pushSubscriptions` collection below and `src/components/forum/kiosk/CLAUDE.md`'s "Notification bell + panel" for the UI states.
