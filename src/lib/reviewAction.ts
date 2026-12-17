@@ -29,8 +29,8 @@ export interface ReviewResult {
   reviewStatus: 'approved' | 'rejected';
   strikeCount?: number;
   userBanned?: boolean;
-  /** a reject on an admin author's content: the report was closed, the content stays online */
-  closedOnly?: boolean;
+  /** a reject on an admin author's content: hidden as usual, but no strike, no profile card, no bell line */
+  quiet?: boolean;
 }
 
 export async function processReviewAction(
@@ -43,8 +43,8 @@ export async function processReviewAction(
   const flaggedCollection = db.collection<FlaggedContent>('flaggedContent');
   const usersCollection = db.collection<User>('users');
 
-  // A reject on an admin account's content only closes the report (rule in
-  // moderation/adminAuthorRule.ts): the rest runs as an approval.
+  // A reject on an admin account's content is quiet (rule in moderation/adminAuthorRule.ts):
+  // it runs the normal rejection path, the queue row is only marked.
   let authorIsAdmin = false;
   if (flaggedContent.authorId && ObjectId.isValid(flaggedContent.authorId)) {
     const author = await usersCollection.findOne(
@@ -53,7 +53,7 @@ export async function processReviewAction(
     );
     authorIsAdmin = author?.role === 'admin';
   }
-  const { action, closedOnly } = effectiveReviewAction(requestedAction, authorIsAdmin ? 'admin' : undefined, flaggedContent.source);
+  const { action, quiet } = effectiveReviewAction(requestedAction, authorIsAdmin ? 'admin' : undefined);
 
   const isRejection = action === 'reject';
   const hasWarning = action === 'approve_with_warning';
@@ -67,10 +67,8 @@ export async function processReviewAction(
         reviewStatus: newReviewStatus,
         reviewedBy: reviewerId,
         reviewedAt: new Date(),
-        reviewNotes: closedOnly
-          ? (options?.notes || options?.rejectionReason || undefined)
-          : (options?.notes || undefined),
-        ...(closedOnly ? { closedForAdminAuthor: true } : {}),
+        reviewNotes: options?.notes || undefined,
+        ...(quiet ? { quietForAdminAuthor: true } : {}),
         rejectionReason: isRejection ? (options?.rejectionReason || undefined) : undefined,
         hasWarningLabel: hasWarning,
         warningText: hasWarning ? (options?.warningText || undefined) : undefined,
@@ -320,7 +318,7 @@ export async function processReviewAction(
 
   return {
     reviewStatus: newReviewStatus,
-    ...(closedOnly ? { closedOnly: true } : {}),
+    ...(quiet ? { quiet: true } : {}),
     strikeCount: isRejection ? newStrikeCount : undefined,
     userBanned: isRejection ? userBanned : undefined
   };

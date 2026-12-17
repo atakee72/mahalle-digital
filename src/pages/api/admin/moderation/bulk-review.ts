@@ -45,7 +45,7 @@ export const POST: APIRoute = async ({ request }) => {
       id: string;
       status: string;
       strikeCount?: number;
-      closedOnly?: boolean;
+      quiet?: boolean;
       error?: string;
     }> = [];
     let bansTriggered = 0;
@@ -73,7 +73,7 @@ export const POST: APIRoute = async ({ request }) => {
           id: itemId,
           status: result.reviewStatus,
           strikeCount: result.strikeCount,
-          ...(result.closedOnly ? { closedOnly: true } : {})
+          ...(result.quiet ? { quiet: true } : {})
         });
 
         if (result.userBanned) {
@@ -90,15 +90,15 @@ export const POST: APIRoute = async ({ request }) => {
     }
 
     // Count results
-    const closedOnly = results.filter(r => r.closedOnly).length;
-    // closed-only items are not „rejected": counted apart
-    const succeeded = results.filter(r => r.status === 'approved' || r.status === 'rejected').length - closedOnly;
+    const quiet = results.filter(r => r.quiet).length;
+    // quiet rejects (admin author) are counted apart
+    const succeeded = results.filter(r => r.status === 'approved' || r.status === 'rejected').length - quiet;
     const failed = results.filter(r => r.status === 'failed').length;
     const notFound = flaggedContentIds.length - flaggedItems.length;
 
     const actionWord = action === 'approve' ? 'approved' : 'rejected';
     let message = `Bulk action complete: ${succeeded} ${actionWord}`;
-    if (closedOnly > 0) message += `, ${closedOnly} closed only (admin author, stays online)`;
+    if (quiet > 0) message += `, ${quiet} hidden without strike (admin author)`;
     if (alreadyProcessed > 0) message += `, ${alreadyProcessed} already processed`;
     if (failed > 0) message += `, ${failed} failed`;
     if (notFound > 0) message += `, ${notFound} not found`;
@@ -109,7 +109,7 @@ export const POST: APIRoute = async ({ request }) => {
       message,
       results,
       bansTriggered,
-      closedOnly
+      quiet
     }), {
       status: 200,
       headers: { 'Content-Type': 'application/json' }

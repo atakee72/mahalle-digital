@@ -184,8 +184,8 @@ export interface BulkDeltaRow {
   from: number;
   to: number;
   ban: boolean;
-  /** admin author: the reject only closes the report, nothing is counted */
-  closedOnly?: boolean;
+  /** admin author: the reject hides the content quietly, nothing is counted */
+  quiet?: boolean;
   note: string | null;
 }
 
@@ -222,7 +222,7 @@ export function computeBulkDeltas(items: FlaggedItem[]): BulkDeltaRow[] {
     if (!item._id) continue;
     const { authorId } = item;
 
-    // An admin author's content stays online and collects no strike: the row
+    // An admin author's reject is quiet and collects no strike: the row
     // shows the unchanged count and does not advance the author's running total.
     if (item.authorIsAdmin) {
       const same = running.has(authorId) ? running.get(authorId)! : item.authorStrikes;
@@ -234,7 +234,7 @@ export function computeBulkDeltas(items: FlaggedItem[]): BulkDeltaRow[] {
         from: same,
         to: same,
         ban: false,
-        closedOnly: true,
+        quiet: true,
         note: null,
       });
       continue;

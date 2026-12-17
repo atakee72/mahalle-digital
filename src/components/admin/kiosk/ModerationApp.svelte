@@ -243,7 +243,7 @@
     id: string,
     action: 'approve' | 'reject' | 'approve_with_warning',
     opts?: { rejectionReason?: string; warningText?: string; notes?: string }
-  ): Promise<{ ok: boolean; userBanned?: boolean; strikeCount?: number; closedOnly?: boolean }> {
+  ): Promise<{ ok: boolean; userBanned?: boolean; strikeCount?: number; quiet?: boolean }> {
     const label =
       action === 'reject'
         ? $t['admin.act.pendingReject']
@@ -293,7 +293,7 @@
 
       void fetchQueue(); // refresh counts + backfill this page from the server
 
-      return { ok: true, userBanned: json.userBanned, strikeCount: json.strikeCount, closedOnly: json.closedOnly === true };
+      return { ok: true, userBanned: json.userBanned, strikeCount: json.strikeCount, quiet: json.quiet === true };
     } catch (err) {
       const endActioning = new Map(actioning);
       endActioning.delete(id);
@@ -355,9 +355,9 @@
     const result = await runSingleAction(item._id, 'reject', { rejectionReason: reason, notes });
     if (!result.ok) return; // runSingleAction already surfaced the error toast
 
-    if (result.closedOnly) {
-      // Admin author: the report was closed, the content stays online.
-      showToast($t['admin.toast.reject.closedOnly'], { type: 'success' });
+    if (result.quiet) {
+      // Admin author: hidden, no strike, no profile card.
+      showToast($t['admin.toast.reject.quiet'], { type: 'success' });
     } else if (result.userBanned) {
       // §08 — ban toast. Only ever reachable via the confirmed Ban-Bremse
       // checkbox (AdmRejectModal.canSubmit gates the CTA) — never casual.
@@ -379,15 +379,15 @@
 
   // §05 result toast — built from `results[]` + `bansTriggered`. Shared by
   // both bulk approve and bulk reject; only non-zero parts are appended.
-  function showBulkResultToast(action: 'approve' | 'reject', results: Array<{ status: string; closedOnly?: boolean }>, bansTriggered: number) {
-    // A reject on an admin author's item only closed the report: counted apart, never as „abgelehnt".
-    const closedOnly = results.filter((r) => r.closedOnly === true).length;
-    const succeeded = results.filter((r) => r.status === 'approved' || r.status === 'rejected').length - closedOnly;
+  function showBulkResultToast(action: 'approve' | 'reject', results: Array<{ status: string; quiet?: boolean }>, bansTriggered: number) {
+    // A quiet reject (admin author) is counted apart, never as „abgelehnt".
+    const quiet = results.filter((r) => r.quiet === true).length;
+    const succeeded = results.filter((r) => r.status === 'approved' || r.status === 'rejected').length - quiet;
     const alreadyProcessed = results.filter((r) => r.status === 'already_processed').length;
     const failed = results.filter((r) => r.status === 'failed').length;
 
     let msg = tStr(action === 'reject' ? $t['admin.toast.bulk.rejected'] : $t['admin.toast.bulk.approved'], { n: succeeded });
-    if (closedOnly > 0) msg += ` · ${tStr($t['admin.toast.bulk.closedOnly'], { n: closedOnly })}`;
+    if (quiet > 0) msg += ` · ${tStr($t['admin.toast.bulk.quiet'], { n: quiet })}`;
     if (alreadyProcessed > 0) msg += ` · ${tStr($t['admin.toast.bulk.alreadyProcessed'], { n: alreadyProcessed })}`;
     if (failed > 0) msg += ` · ${tStr($t['admin.toast.bulk.failed'], { n: failed })}`;
     if (bansTriggered > 0) msg += ` — ${tStr($t['admin.toast.bulk.banned'], { n: bansTriggered })}`;

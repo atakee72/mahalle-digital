@@ -127,12 +127,12 @@
   <!-- ── Head: kicker + title (page accent, not the danger accent) ── -->
   <div style="margin-bottom: 16px;">
     <div class="font-dmmono" style="font-size: 10px; letter-spacing: 0.14em; color: var(--k-accent);">
-      {isAdminAuthor ? $t['admin.modal.reject.kickerClose'] : isBanBremse ? $t['admin.modal.ban.kicker'] : $t['admin.modal.reject.kicker']}
+      {isBanBremse ? $t['admin.modal.ban.kicker'] : $t['admin.modal.reject.kicker']}
     </div>
     <h2 class="font-bricolage" style="margin: 6px 0 0; font-size: 26px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.05;">
-      {isAdminAuthor ? $t['admin.modal.reject.titleClose'] : isBanBremse ? $t['admin.modal.ban.title'] : $t['admin.modal.reject.title']}
+      {isBanBremse ? $t['admin.modal.ban.title'] : $t['admin.modal.reject.title']}
       <span class="font-instrument" style="font-style: italic; font-weight: 400; color: var(--k-accent);">
-        {isAdminAuthor ? $t['admin.modal.reject.titleAccentClose'] : isBanBremse ? $t['admin.modal.ban.titleAccent'] : $t['admin.modal.reject.titleAccent']}
+        {isBanBremse ? $t['admin.modal.ban.titleAccent'] : $t['admin.modal.reject.titleAccent']}
       </span>
     </h2>
   </div>
@@ -262,7 +262,7 @@
   <div style="display: flex; gap: 10px; justify-content: flex-end;">
     <AdmActionBtn variant="outline" onclick={onCancel}>{$t['admin.modal.cancel']}</AdmActionBtn>
     <AdmActionBtn variant="danger" disabled={!canSubmit} onclick={handleConfirm}>
-      {isAdminAuthor ? $t['admin.modal.reject.ctaClose'] : isBanBremse ? $t['admin.modal.ban.cta'] : $t['admin.modal.reject.cta']}
+      {isAdminAuthor ? $t['admin.modal.reject.ctaAdmin'] : isBanBremse ? $t['admin.modal.ban.cta'] : $t['admin.modal.reject.cta']}
     </AdmActionBtn>
   </div>
 </AdmModalShell>

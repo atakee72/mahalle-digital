@@ -17,7 +17,7 @@ export const GET: APIRoute = async ({ request }) => {
 
   const rejectedDocs = await db.collection('flaggedContent')
     .find(
-      { authorId: userId, reviewStatus: 'rejected' },
+      { authorId: userId, reviewStatus: 'rejected', quietForAdminAuthor: { $ne: true } },
       { projection: { contentType: 1, title: 1, rejectionReason: 1, reviewedAt: 1, updatedAt: 1 } }
     )
     .sort({ reviewedAt: -1 })

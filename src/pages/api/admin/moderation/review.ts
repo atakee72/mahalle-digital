@@ -66,8 +66,8 @@ export const POST: APIRoute = async ({ request }) => {
     const isRejection = action === 'reject';
     const hasWarning = action === 'approve_with_warning';
     let message = `Content ${isRejection ? 'rejected' : 'approved'}${hasWarning ? ' with warning' : ''}`;
-    if (result.closedOnly) {
-      message = 'Report closed, the content stays online';
+    if (result.quiet) {
+      message = 'Content hidden, no strike (admin author)';
     } else if (isRejection) {
       message += `. User now has ${result.strikeCount}/${MAX_STRIKES} strikes`;
       if (result.userBanned) {
@@ -81,7 +81,7 @@ export const POST: APIRoute = async ({ request }) => {
       reviewStatus: result.reviewStatus,
       strikeCount: result.strikeCount,
       userBanned: result.userBanned,
-      closedOnly: result.closedOnly === true
+      quiet: result.quiet === true
     }), {
       status: 200,
       headers: { 'Content-Type': 'application/json' }
