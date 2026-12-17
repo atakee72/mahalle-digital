@@ -35,6 +35,7 @@ node scripts/smoke-auth.mjs <base>  # auth smoke: 15 fixed requests — run agai
 - **CI (`checks.yml`)** runs on Node 24 and must follow `engines.node` in package.json. Ratchet-only error budgets: tsc ≤16, svelte-check ≤81 — lower them when errors get fixed, never raise them. `pnpm/action-setup@v5` (not v6 until pnpm 11). After a push that touches package.json or a workflow: `gh run list --workflow=checks.yml --limit 1`.
 - **Dead-code tools** (Knip, Fallow) are read-only: never installed, never `fix`. Their false positives and the KEEP list are in the reference file.
 - **Worktree hygiene (2026-11-07):** a subagent dispatched with `isolation: "worktree"` leaves `.claude/worktrees/agent-<id>` + branch `worktree-agent-<id>` after a merged run. After each merge: `git worktree list` + `git branch --merged main | grep worktree-agent`, then `git worktree remove <path>` + `git branch -d <branch>`. The hand-made `ui-polish` worktree is NOT one of these (`docs/peer-brief-ui-polish.md`).
+- **Ending a session (2026-12-17):** after a finished job, save everything (docs routine + handoff), then `/clear`; `/compact` only mid-task. Reasons: `docs/reference/ci-and-tooling.md` → „Ending a session".
 - Full notes (CI history, Vercel Node banner, the dead-code sweep record): `docs/reference/ci-and-tooling.md`.
 
 ## Project Structure
