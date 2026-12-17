@@ -9,6 +9,7 @@
 import type { APIRoute } from 'astro';
 import { timingSafeEqual } from 'node:crypto';
 import { alertSentryIssue } from '../../../lib/adminAlerts';
+import { sentryHookAlerts } from '../../../lib/alerts/sentryHook';
 
 function secretOk(given: string | null): boolean {
   const expected = import.meta.env.SENTRY_WEBHOOK_SECRET;
@@ -30,6 +31,8 @@ export const POST: APIRoute = async ({ request, url }) => {
   let link: string | undefined;
   try {
     const body = await request.json();
+    // An issue the admin resolved, archived or assigned is not news (sentryHook.ts).
+    if (!sentryHookAlerts(body)) return new Response(JSON.stringify({ ok: true, alerted: false }), { status: 200 });
     title =
       body?.data?.event?.title ??
       body?.data?.issue?.title ??
