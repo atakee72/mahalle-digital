@@ -223,8 +223,9 @@ export interface TestResult {
 }
 
 /**
- * The admin's look BEFORE the members' mail (owner, 2026-10-04): the Sunday job calls this first,
- * waits TEST_LEAD_MINUTES, then calls sendKiezBrief(). It sends the issue as it stands NOW to every
+ * The admin's look BEFORE the members' mail (owner, 2026-10-04): the Sunday test cron (vercel.json,
+ * 15:00 UTC) calls this; the send cron follows at 18:00 UTC (at least TEST_LEAD_MINUTES later). A hold
+ * (admin page) claims the week, so this answers 'already-claimed' for a held week. It sends the issue as it stands NOW to every
  * admin's own address (subject „[Vorschau] …") and says so on Telegram. No claim, nothing booked:
  * the real send compiles the issue again. Never throws — a failed test copy must not stop the send.
  */

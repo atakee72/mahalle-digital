@@ -27,9 +27,10 @@ export function newsletterChange(before: unknown, next: NewsletterMode): 'off' |
  */
 export const GROUP_SIZE = 75;
 /**
- * The admin gets a test copy this long before the members' mail (owner, 2026-10-04: „giving me
- * time to check"). The Sunday workflow waits exactly this long between its two calls — keep
- * `sleep` in .github/workflows/kiez-brief.yml in step with it.
+ * The admin gets a test copy at least this long before the members' mail (owner, 2026-10-04: „giving me
+ * time to check"). It is the MINIMUM gap between the two crons in vercel.json (test 15:00, send
+ * 18:00 UTC since 2026-12-17; Vercel starts a cron anywhere inside its hour, so 3 h apart = at least
+ * 2 h 01); the alert text promises exactly this much. A test in kiezBriefRules.test.ts pins the hours.
  */
 export const TEST_LEAD_MINUTES = 120;
 /** More groups than this (150 members) is the owner's line for the paid plan: the send warns, and still goes out. */
@@ -119,6 +120,11 @@ function berlinParts(ms: number): { y: number; m: number; d: number; wd: number;
 /** Berlin weekday of an instant: 0 = Sunday … 6 = Saturday. */
 export function berlinWeekday(ms: number): number {
   return berlinParts(ms).wd;
+}
+
+/** The days a hold can be placed: a Berlin Sunday or Monday, the same days the send accepts (any other day `issueWeek` names next week's issue). */
+export function canHold(nowMs: number): boolean {
+  return [0, 1].includes(berlinWeekday(nowMs));
 }
 
 /** ISO week key ('2026-W41') of a Berlin calendar day. */

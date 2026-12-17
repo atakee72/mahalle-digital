@@ -1,6 +1,6 @@
 # Kiez-Brief on Vercel crons, with a hold — Implementation Plan
 
-> **Status 2026-12-17 01:35: PROPOSED. The owner has not said go.** He asked for the plan, an audit of it and this document („ok let us go back to the plan, audit it and write it in a plan doc"). Two choices are his and still open (section „Open choices"). Build nothing before his word.
+> **Status 2026-12-17 01:37: the owner said go with the hours settled** („ok, test at 15:00 and send at 18:00 utc, go"): test copy `0 15 * * 0`, send `0 18 * * 0` (UTC). Tasks 1–3 are built on a branch; his own review and his word for merge and push are still open. Earlier status, 01:35: proposed, nothing built.
 
 **Goal:** the Sunday test copy and the members' mail no longer depend on GitHub's late scheduler; the owner can still stop an issue after seeing the test copy.
 
@@ -36,10 +36,12 @@
 
 Residual risks, accepted or to watch: (1) a Vercel cron that silently does not run is visible only by the missing Telegram line — Monday's fallback is the net; (2) the first Sunday is the first real proof; (3) the hold needs the owner logged in as admin on the device where he opens the link (the page bounces to the login otherwise — check the redirect comes back to the page).
 
-## Open choices (the owner's)
+## Open choices — settled 2026-12-17 01:37
 
-1. **Send hour.** Recommended: test `0 14 * * 0`, send `0 17 * * 0` (winter: test 15:00–15:59, send 18:00–18:59 Berlin; at least two hours apart). Alternative he may prefer: send `0 16 * * 0` (17:00–17:59, today's promise) — then the gap can be as short as 1 h 01.
-2. **Hold on Monday.** Recommended and what the design gives: a hold also blocks Monday's fallback until lifted.
+The owner's words: „ok, test at 15:00 and send at 18:00 utc, go".
+
+1. **Send hour.** Test `0 15 * * 0`, send `0 18 * * 0` (UTC; winter: test 16:00–16:59, send 19:00–19:59 Berlin). The gap is 3 hours, so it is at least 2 h 01 with Vercel's start inside the hour; the vercel.json test asserts send hour − test hour ≥ 3 and the alert says „Frühestens in zwei Stunden". (The plan's earlier drafts below name 14/17; read them as 15/18.)
+2. **Hold on Monday.** A hold also blocks Monday's fallback until lifted (what the design gives) — this part was not changed by him.
 
 ## Task 1 — the two crons, the workflow without a schedule
 

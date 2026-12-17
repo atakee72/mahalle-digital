@@ -1,7 +1,7 @@
 name: Kiez Air Logger
 # Rings /api/cron/log-air every 30 min (Kiez-Daten Messwert-Logger, novel §00).
-# GitHub Actions instead of vercel.json: Vercel crons here are daily-only and
-# both slots are taken. Actions schedule jitter (minutes) and occasional
+# GitHub Actions instead of vercel.json: Vercel Hobby crons run at most once a
+# day, and this one runs every 30 min. Actions schedule jitter (minutes) and occasional
 # skipped runs are harmless — BLUME publishes hourly and gaps render honestly
 # as dashed bars. Requires repo secret CRON_SECRET (same value as Vercel env).
 # NOTE: takes effect only once this file is on the default branch AND the

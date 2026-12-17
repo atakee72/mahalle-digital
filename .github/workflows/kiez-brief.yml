@@ -1,48 +1,22 @@
-name: Kiez-Brief (weekly member mail)
-# Rings GET /api/cron/kiez-brief on Sunday evening (GET like the other workflows — a bodiless
-# POST without a content type trips the cross-site form check). Vercel Hobby allows one cron run a day and
-# both vercel.json slots are taken (fetch-daily 06:00 UTC, process-deletions 05:30 UTC), so —
-# like kiez-air-logger.yml and news-afternoon-fetch.yml — GitHub Actions rings the route.
-# 14:00 UTC = 15:00 Berlin in winter (CET), since the 2026-10-25 clock change (owner 2026-10-19: „shift the
-# cron an hour"; it was 13:00 UTC for the summer, which is 15:00 CEST) — the test copy; the members'
-# mail follows two hours later, 17:00 Berlin (owner, 2026-10-04). Shift it back to 13:00 UTC at the
-# end of March, or it runs 16:00 CEST in summer. GitHub starts scheduled runs
-# 0–4 h late, so "Sunday evening" is the promise. The issue is claimed per ISO week inside the
-# app: if this run never arrives, the Monday 06:00 UTC cron (fetch-daily) sends it instead.
+name: Kiez-Brief (manual send)
+# MANUAL send only, since 2026-12-17. The weekly schedule lives in vercel.json: the test copy
+# (/api/cron/kiez-brief-test) rings Sunday 15:00 UTC and the members' mail (/api/cron/kiez-brief)
+# Sunday 18:00 UTC (owner 2026-12-17: „test at 15:00 and send at 18:00 utc"; Vercel starts a cron
+# anywhere inside its hour, so the gap is 2 h 01 to 3 h 59). GitHub's scheduler had drifted up to
+# 14 h late (the Monday fallback overtook the Sunday job, 2026-12-14), so no schedule is left here.
+# Both hours are UTC: at the end of March they move one hour earlier in vercel.json.
+# This button rings GET /api/cron/kiez-brief at once — no test copy, no wait. Use it to send a
+# week that was held and lifted, or when a Vercel run never arrived. The issue is claimed per ISO
+# week inside the app, so a second ring (or a held week) answers „claimed-elsewhere" and mails nobody.
 # Requires repo secret CRON_SECRET (same value as the Vercel env).
-#
-# The scheduled job has THREE steps (2026-10-04): (1) a test copy to the admin plus a Telegram
-# line, (2) a two-hour wait so he can look at it, (3) the members' mail. So the members' mail
-# lands about two hours after the job starts (17:00 Berlin + GitHub's lateness). Cancelling the
-# run during the wait stops Sunday's send — the Monday 06:00 UTC fallback then sends unless the
-# problem is fixed first. A manual dispatch skips steps 1 and 2 and sends at once.
-# The wait must match TEST_LEAD_MINUTES in src/lib/newsletter/kiezBriefRules.ts.
 on:
-  schedule:
-    - cron: '0 14 * * 0'
   workflow_dispatch:
 
 jobs:
   send:
     runs-on: ubuntu-latest
-    # the two-hour wait plus slack
-    timeout-minutes: 150
+    timeout-minutes: 10
     steps:
-      - name: Test copy to the admin, two hours before the send
-        if: github.event_name == 'schedule'
-        env:
-          CRON_SECRET: ${{ secrets.CRON_SECRET }}
-          APP_ORIGIN: https://mahalle.digital
-        # A failed test copy must not stop the send: log the answer, never fail the step.
-        run: |
-          code=$(curl -s -o /tmp/test.json -w '%{http_code}' \
-            -H "Authorization: Bearer $CRON_SECRET" \
-            "$APP_ORIGIN/api/cron/kiez-brief-test") || true
-          cat /tmp/test.json 2>/dev/null || true; echo
-          echo "kiez-brief test copy: HTTP $code"
-      - name: Give the admin two hours to look at it
-        if: github.event_name == 'schedule'
-        run: sleep 7200
       - name: Trigger the Kiez-Brief
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}

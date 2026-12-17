@@ -1,9 +1,9 @@
 name: Kurier Afternoon Fetch
 # Rings /api/news/fetch-daily a SECOND time each day, ~15:00 Berlin (user
-# decision 2026-09-22). Vercel Hobby allows only one cron/day and both
-# vercel.json slots are already spoken for (fetch-daily 06:00 UTC,
-# process-deletions 05:30 UTC), so — same pattern as kiez-air-logger.yml —
-# GitHub Actions rings the same route a second time instead.
+# decision 2026-09-22). Vercel Hobby runs each cron job at most once a day
+# and fetch-daily already has its 06:00 UTC slot (vercel.json), so — same
+# pattern as kiez-air-logger.yml — GitHub Actions rings the same route a
+# second time instead.
 # 13:13 UTC = 15:13 Berlin in summer (CEST, UTC+2) / 14:13 in winter (CET,
 # UTC+1). Actions cron is UTC-only and jitters by minutes; "around 15:00
 # Berlin" is the promise, not an exact time.

@@ -1,8 +1,8 @@
 import type { APIRoute } from 'astro';
 import { sendKiezBriefTest } from '../../../lib/newsletter/kiezBrief';
 
-// The admin's test copy BEFORE the members' mail, rung by .github/workflows/kiez-brief.yml as
-// the first step of the Sunday job (the job then waits two hours and rings /api/cron/kiez-brief).
+// The admin's test copy BEFORE the members' mail, rung by the Vercel cron in vercel.json (Sunday
+// 15:00 UTC; /api/cron/kiez-brief follows at 18:00 UTC).
 // Sends this week's issue to the admins' own addresses and a Telegram line; claims nothing.
 // FAIL-CLOSED like its sibling: without CRON_SECRET nobody can ring it.
 const json = (data: unknown, status = 200) =>

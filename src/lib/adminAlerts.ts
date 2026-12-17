@@ -206,23 +206,29 @@ export function alertSentryIssue(p: { title: string; url?: string }): Promise<vo
 
 /**
  * The weekly member mail: what a run did. `test` = the admin's own copy from the preview route;
- * `test-before-send` = the automatic copy the Sunday job sends first (`minutes` before the members'
- * mail, `recipients` = how many will get it); `test-quiet` = nothing to send this week.
+ * `test-before-send` = the automatic copy the Sunday test cron sends first (at least `minutes` before the
+ * members' mail, `recipients` = how many will get it); `test-quiet` = nothing to send this week;
+ * `held` / `lifted` = the admin's own hold button (the receipt that it took; an exception to „own actions never alert").
  */
 export function alertKiezBrief(p: {
   week: string;
-  outcome: 'sent' | 'quiet' | 'no-recipients' | 'failed' | 'test' | 'test-before-send' | 'test-quiet' | 'test-failed';
+  outcome: 'sent' | 'quiet' | 'no-recipients' | 'failed' | 'test' | 'test-before-send' | 'test-quiet' | 'test-failed' | 'held' | 'lifted';
   recipients?: number; group?: number; more?: boolean; minutes?: number;
 }): Promise<void> {
   const kw = `KW ${Number(p.week.slice(-2))}`;
-  const lead = p.minutes && p.minutes >= 60 ? `etwa ${Math.round(p.minutes / 60)} Stunden` : `${p.minutes ?? 0} Minuten`;
+  const hours = Math.round((p.minutes ?? 0) / 60);
+  const lead = p.minutes && p.minutes >= 60 ? `${hours === 2 ? 'zwei' : hours} Stunden` : `${p.minutes ?? 0} Minuten`;
   const text =
     p.outcome === 'sent'
       ? `✉️ Kiez-Brief ${kw}: Gruppe ${p.group ?? 1} an ${p.recipients ?? 0} Mitglieder verschickt${p.more ? ' — die nächste Gruppe folgt morgen früh' : ''}\n→ ${ALERT_BASE_URL}/kiez-brief/${p.week}`
       : p.outcome === 'test-before-send'
-        ? `👀 Kiez-Brief ${kw}: Die Testausgabe ist an deine Adresse gegangen — bitte ansehen! In ${lead} geht der Brief an ${p.recipients ?? 0} Mitglieder.\n→ ${ALERT_BASE_URL}/api/admin/kiez-brief/preview`
+        ? `👀 Kiez-Brief ${kw}: Die Testausgabe ist an deine Adresse gegangen — bitte ansehen! Frühestens in ${lead} geht der Brief an ${p.recipients ?? 0} Mitglieder.\n→ Vorschau: ${ALERT_BASE_URL}/api/admin/kiez-brief/preview\n→ Anhalten: ${ALERT_BASE_URL}/admin/kiez-brief`
         : p.outcome === 'test'
           ? `👀 Kiez-Brief ${kw}: Die Testausgabe ist an deine Adresse gegangen — bitte ansehen!`
+          : p.outcome === 'held'
+            ? `⏸ Kiez-Brief ${kw}: angehalten — es geht nichts raus, bis du die Ausgabe freigibst\n→ ${ALERT_BASE_URL}/admin/kiez-brief`
+            : p.outcome === 'lifted'
+              ? `▶️ Kiez-Brief ${kw}: freigegeben — der nächste Lauf verschickt sie`
           : p.outcome === 'test-quiet'
             ? `✉️ Kiez-Brief ${kw}: ruhige Woche — heute geht kein Brief raus`
             : p.outcome === 'test-failed'

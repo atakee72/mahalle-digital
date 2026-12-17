@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   storedNewsletterMode, newsletterChange, isoWeek, issueWeek, weekLabel, windowFor, arrangeData, isQuiet, subjectFor,
   preheaderFor, withUtm, berlinWeekday, fmtEventWhen, fmtPrice, unsubscribeHeaders, excerptOf, thumb, inert, personalize, LISTING_KIND_SYMBOL,
-  storedMailLocale, escapeHtml, isIssueWeekKey, KURIER_BOARD_CAP, newsLineFor, pairs, groupDue, utcDay, verifyNoteHtml, GROUP_SIZE, TEST_LEAD_MINUTES, VERIFY_PLACEHOLDER, MAX_OFFICIAL, MAIL_COPY, NAME_PLACEHOLDER, MAX_POSTS, MAX_EVENTS, MAX_LISTINGS, WINDOW_MS,
+  storedMailLocale, escapeHtml, isIssueWeekKey, KURIER_BOARD_CAP, newsLineFor, pairs, groupDue, utcDay, verifyNoteHtml, GROUP_SIZE, TEST_LEAD_MINUTES, VERIFY_PLACEHOLDER, MAX_OFFICIAL, MAIL_COPY, NAME_PLACEHOLDER, MAX_POSTS, MAX_EVENTS, MAX_LISTINGS, WINDOW_MS, canHold,
   type BriefData,
 } from './kiezBriefRules';
 
@@ -303,6 +304,32 @@ test('the confirm-your-address note: fixed copy, own link, and it only appears f
   assert.equal(personalize(html, VERIFY_PLACEHOLDER, 'u', 'de', de), `<div>${de}</div><p>${VERIFY_PLACEHOLDER}</p>`);
 });
 
-test('the admin gets two hours with the test copy (the workflow sleeps the same 7200 s)', () => {
+test('TEST_LEAD_MINUTES is the promised minimum gap between the two crons in vercel.json (2 h)', () => {
   assert.equal(TEST_LEAD_MINUTES * 60, 7200);
+});
+
+test('vercel.json rings the test copy and the send on Sunday, at least 3 hours apart (>= 2 h even with +-59 min of start jitter)', () => {
+  const crons: { path: string; schedule: string }[] = JSON.parse(readFileSync(new URL('../../../vercel.json', import.meta.url), 'utf8')).crons;
+  const parse = (path: string) => {
+    const hits = crons.filter((c) => c.path === path);
+    assert.equal(hits.length, 1, `${path} appears exactly once`);
+    const [min, hour, dom, mon, dow] = hits[0].schedule.split(' ');
+    assert.equal(min, '0');
+    assert.deepEqual([dom, mon, dow], ['*', '*', '0'], `${path} runs on Sunday only`);
+    return Number(hour);
+  };
+  const testHour = parse('/api/cron/kiez-brief-test');
+  const send = parse('/api/cron/kiez-brief');
+  assert.ok(send - testHour >= 3, `send hour ${send} - test hour ${testHour} must be >= 3`);
+  // Winter (CET) and summer (CEST) shift both by the same hour, so the gap holds; both stay on the same Sunday in Berlin.
+  assert.ok(send <= 21, 'the send stays on Sunday evening in Berlin even in summer');
+});
+
+test('canHold: a Berlin Sunday or Monday only (any other day issueWeek names next week)', () => {
+  assert.equal(canHold(Date.parse('2026-12-20T14:00:00.000Z')), true); // Sunday 15:00 Berlin
+  assert.equal(canHold(Date.parse('2026-12-21T05:00:00.000Z')), true); // Monday 06:00 Berlin
+  assert.equal(canHold(Date.parse('2026-12-22T10:00:00.000Z')), false); // Tuesday
+  assert.equal(canHold(Date.parse('2026-12-19T10:00:00.000Z')), false); // Saturday
+  assert.equal(canHold(Date.parse('2026-12-20T23:30:00.000Z')), true); // Monday 00:30 Berlin
+  assert.equal(canHold(Date.parse('2026-12-21T23:30:00.000Z')), false); // Tuesday 00:30 Berlin
 });

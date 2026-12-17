@@ -1,8 +1,8 @@
 import type { APIRoute } from 'astro';
 import { sendKiezBrief } from '../../../lib/newsletter/kiezBrief';
 
-// Sunday-evening trigger of the weekly member mail, rung by .github/workflows/kiez-brief.yml
-// (GitHub Actions — both Vercel Hobby cron slots are taken). FAIL-CLOSED like process-deletions:
+// Sunday-evening trigger of the weekly member mail, rung by the Vercel cron in vercel.json
+// (Sunday 18:00 UTC since 2026-12-17; the workflow kiez-brief.yml is the manual button). FAIL-CLOSED like process-deletions:
 // without CRON_SECRET nobody can ring it. The issue is claimed per week inside sendKiezBrief(),
 // so a second ring (or the Monday fallback in fetch-daily) sends nothing.
 const json = (data: unknown, status = 200) =>
