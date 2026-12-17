@@ -337,6 +337,11 @@
 
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
+        if (data.error === 'edit_conflict') {
+          publishing = false;
+          showError($t['detail.edit.conflict'] as string);
+          return;
+        }
         throw new Error(data.error || data.message || 'unknown_error');
       }
 

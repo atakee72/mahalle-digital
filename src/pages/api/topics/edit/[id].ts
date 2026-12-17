@@ -13,7 +13,7 @@ import { requireMemberSession } from '../../../../lib/auth';
 import { alertModerationFlagged } from '../../../../lib/adminAlerts';
 import { shapePostForViewer } from '../../../../lib/forum/commentLike';
 import { resubmitOutcome, postChanged } from '../../../../lib/moderation/resubmitRule';
-import { resolveRejectedRows, insertResubmissionRow } from '../../../../lib/moderation/resubmitStore';
+import { resolveRejectedRows, insertResubmissionRow, readStatusFilter, EDIT_CONFLICT_BODY, closeStalePendingRows } from '../../../../lib/moderation/resubmitStore';
 
 export const PUT: APIRoute = async ({ request, params }) => {
   try {
@@ -174,8 +174,10 @@ export const PUT: APIRoute = async ({ request, params }) => {
     }
 
     // Update the topic with edit history
+    // The status that was READ is part of the filter: the AI check took seconds and an admin's review
+    // (or a second edit) may have changed the item meanwhile -> 409, nothing else is written.
     const updateResult = await topicsCollection.findOneAndUpdate(
-      { _id: new ObjectId(topicId) },
+      { _id: new ObjectId(topicId), ...readStatusFilter(existingTopic.moderationStatus) },
       {
         $set: updateData,
         $push: {
@@ -186,16 +188,35 @@ export const PUT: APIRoute = async ({ request, params }) => {
       { returnDocument: 'after' }
     );
 
+    if (!updateResult) {
+      return new Response(EDIT_CONFLICT_BODY, {
+        status: 409,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+
     // A member's edit of a rejected item: ONE queue row whatever the AI said; the old rejected rows are done.
     let resubmitResult: ReturnType<typeof mergeModerationResults> = null;
     if (outcome === 'resubmit') {
-      resubmitResult = await insertResubmissionRow(db, {
-        contentType: 'topic',
-        contentId: topicId,
-        content: { title, body: cleanBody, tags },
-        author: { id: userId, name: session.user.name, email: session.user.email },
-        aiResult: mergedModerationResult
-      });
+      try {
+        resubmitResult = await insertResubmissionRow(db, {
+          contentType: 'topic',
+          contentId: topicId,
+          content: { title, body: cleanBody, tags },
+          author: { id: userId, name: session.user.name, email: session.user.email },
+          aiResult: mergedModerationResult
+        });
+      } catch (err) {
+        // no queue row = nobody could ever release it: put the item back to rejected, then answer 500
+        await topicsCollection.updateOne(
+          { _id: new ObjectId(topicId) },
+          { $set: { moderationStatus: 'rejected', rejectionReason: (existingTopic as any).rejectionReason ?? null } as any }
+        );
+        throw err;
+      }
+    }
+    if (outcome === 'republish') {
+      await closeStalePendingRows(db, 'topic', topicId);
     }
     if (outcome === 'resubmit' || outcome === 'republish') {
       await resolveRejectedRows(db, 'topic', topicId);
@@ -217,13 +238,6 @@ export const PUT: APIRoute = async ({ request, params }) => {
       flaggedRecord.contentId = topicId;
       await flaggedCollection.insertOne(flaggedRecord as FlaggedContent);
       await alertModerationFlagged({ contentType: 'topic', title, authorName: session.user.name });
-    }
-
-    if (!updateResult) {
-      return new Response(JSON.stringify({ error: 'Failed to update topic' }), {
-        status: 500,
-        headers: { 'Content-Type': 'application/json' }
-      });
     }
 
     // Newly added mentions notify only while the topic is public; an edit that

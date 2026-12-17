@@ -112,8 +112,9 @@ export async function processReviewAction(
         { _id: new ObjectId(flaggedContent.contentId) },
         {
           $set: updateData,
-          // a rejected event's held move is not announced later (see sendOwedMoveNotice)
-          $unset: { isUserReported: '', ...(isRejection && flaggedContent.contentType === 'event' ? { moveNoticeOwed: '' } : {}) }
+          // A rejected event KEEPS its owed move notice: the author may edit and resubmit it, and the
+          // notice goes out when it is finally approved (sendOwedMoveNotice runs on approval only).
+          $unset: { isUserReported: '' }
         }
       );
 

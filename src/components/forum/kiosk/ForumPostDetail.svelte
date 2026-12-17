@@ -425,7 +425,8 @@
     try {
       // 1. Text first, against the CURRENT collection (the edit endpoint is
       //    per collection and the post is still there).
-      if (textDirty) {
+      // A rejected post always sends the PUT: the server decides (member: unchanged -> refused, admin: republished).
+      if (textDirty || topic.moderationStatus === 'rejected') {
         const res = await fetch(`/api/${collectionType}/edit/${topic._id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
@@ -446,7 +447,9 @@
                 ? ($t['detail.edit.blocked'] as string)
                 : err.error === 'resubmit_unchanged'
                   ? ($t['detail.edit.unchanged'] as string)
-                  : ($t['detail.edit.error'] as string)
+                  : err.error === 'edit_conflict'
+                    ? ($t['detail.edit.conflict'] as string)
+                    : ($t['detail.edit.error'] as string)
           );
         }
         const json = await res.json();

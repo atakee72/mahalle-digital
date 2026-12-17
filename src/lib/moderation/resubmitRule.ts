@@ -74,18 +74,26 @@ export function postChanged(
   );
 }
 
-/** Events: title, body, tags, location, startDate, endDate. */
-export function eventChanged(
-  prev: { title?: unknown; body?: unknown; tags?: unknown; location?: unknown; startDate?: unknown; endDate?: unknown },
-  next: { title?: unknown; body?: unknown; tags?: unknown; location?: unknown; startDate?: unknown; endDate?: unknown }
-): boolean {
+type EventFields = {
+  title?: unknown; body?: unknown; tags?: unknown; location?: unknown; startDate?: unknown; endDate?: unknown;
+  category?: unknown; category2?: unknown; capacity?: unknown; visibility?: unknown; allDay?: unknown;
+};
+
+/** Events: title, body, tags, location, dates, category (both), capacity, visibility, all-day. */
+export function eventChanged(prev: EventFields, next: EventFields): boolean {
+  const num = (v: unknown) => (v == null || v === '' ? null : Number(v));
   return !(
     sameText(prev.title, next.title) &&
     sameText(prev.body, next.body) &&
     sameTags(prev.tags, next.tags) &&
     sameText(prev.location, next.location) &&
     sameDate(prev.startDate, next.startDate) &&
-    sameDate(prev.endDate, next.endDate)
+    sameDate(prev.endDate, next.endDate) &&
+    sameText(prev.category, next.category) &&
+    sameText(prev.category2, next.category2) &&
+    num(prev.capacity) === num(next.capacity) &&
+    sameText(prev.visibility, next.visibility) &&
+    (prev.allDay === true) === (next.allDay === true)
   );
 }
 

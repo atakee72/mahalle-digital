@@ -11,7 +11,7 @@ import { canMutateListing } from '../../../../lib/listingActions';
 import { requireMemberSession } from '../../../../lib/auth';
 import { alertModerationFlagged } from '../../../../lib/adminAlerts';
 import { resubmitOutcome, listingChanged } from '../../../../lib/moderation/resubmitRule';
-import { resolveRejectedRows, insertResubmissionRow } from '../../../../lib/moderation/resubmitStore';
+import { resolveRejectedRows, insertResubmissionRow, readStatusFilter, EDIT_CONFLICT_BODY, closeStalePendingRows } from '../../../../lib/moderation/resubmitStore';
 
 export const PUT: APIRoute = async ({ request, params }) => {
   try {
@@ -105,6 +105,9 @@ export const PUT: APIRoute = async ({ request, params }) => {
       });
     }
 
+    // Queue row to write AFTER the update matched (a lost race writes nothing, 409).
+    let queueRow: { resubmit: boolean; title: string; plainText: string; images: string[]; result: ReturnType<typeof mergeModerationResults> } | null = null;
+
     // Re-run moderation if content or images changed
     const contentChanged = updateData.title || updateData.description || updateData.descriptionPlainText || updateData.images;
     if (contentChanged || wasRejectedAtStart) {
@@ -173,13 +176,7 @@ export const PUT: APIRoute = async ({ request, params }) => {
         // Rejected listing, member's edit: pending + ONE queue row whatever the AI said.
         updateData.moderationStatus = 'pending';
         updateData.rejectionReason = null;
-        await insertResubmissionRow(db, {
-          contentType: 'marketplace',
-          contentId: id,
-          content: { title, body: plainText, imageUrls: images },
-          author: { id: userId, name: session.user.name, email: session.user.email },
-          aiResult: mergedResult
-        });
+        queueRow = { resubmit: true, title, plainText, images, result: mergedResult };
       } else if (mergedResult) {
         updateData.moderationStatus = 'pending';
         // Re-flagged: leave hasWarningLabel + warningText alone (old warning
@@ -190,18 +187,7 @@ export const PUT: APIRoute = async ({ request, params }) => {
           updateData.rejectionReason = null;
         }
 
-        const authorInfo = {
-          id: userId,
-          name: session.user.name || undefined,
-          email: session.user.email || undefined
-        };
-        const contentInfo = { title, body: plainText, imageUrls: images };
-
-        const flaggedCollection = db.collection<FlaggedContent>('flaggedContent');
-        const flaggedRecord = createFlaggedContentRecord('marketplace', contentInfo, authorInfo, mergedResult);
-        flaggedRecord.contentId = id;
-        await flaggedCollection.insertOne(flaggedRecord as FlaggedContent);
-        await alertModerationFlagged({ contentType: 'marketplace', title, authorName: session.user.name });
+        queueRow = { resubmit: false, title, plainText, images, result: mergedResult };
       } else {
         updateData.moderationStatus = 'approved';
         // Clean re-moderation. isUserReported is INTENTIONALLY not cleared in
@@ -218,12 +204,50 @@ export const PUT: APIRoute = async ({ request, params }) => {
       }
     }
 
-    await listingsCollection.updateOne(
-      { _id: new ObjectId(id) },
+    // The status that was READ is part of the filter (the AI check takes seconds; an admin review may
+    // land meanwhile) -> 409, nothing else is written.
+    const written = await listingsCollection.updateOne(
+      { _id: new ObjectId(id), ...readStatusFilter(existingListing.moderationStatus) } as any,
       { $set: updateData }
     );
+    if (written.matchedCount === 0) {
+      return new Response(EDIT_CONFLICT_BODY, {
+        status: 409,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+
+    if (queueRow?.resubmit) {
+      try {
+        await insertResubmissionRow(db, {
+          contentType: 'marketplace',
+          contentId: id,
+          content: { title: queueRow.title, body: queueRow.plainText, imageUrls: queueRow.images },
+          author: { id: userId, name: session.user.name, email: session.user.email },
+          aiResult: queueRow.result
+        });
+      } catch (err) {
+        // no queue row = nobody could ever release it: put the listing back to rejected, then answer 500
+        await listingsCollection.updateOne(
+          { _id: new ObjectId(id) },
+          { $set: { moderationStatus: 'rejected', rejectionReason: (existingListing as any).rejectionReason ?? null } as any }
+        );
+        throw err;
+      }
+    } else if (queueRow && queueRow.result) {
+      const flaggedRecord = createFlaggedContentRecord(
+        'marketplace',
+        { title: queueRow.title, body: queueRow.plainText, imageUrls: queueRow.images },
+        { id: userId, name: session.user.name || undefined, email: session.user.email || undefined },
+        queueRow.result
+      );
+      flaggedRecord.contentId = id;
+      await db.collection<FlaggedContent>('flaggedContent').insertOne(flaggedRecord as FlaggedContent);
+      await alertModerationFlagged({ contentType: 'marketplace', title: queueRow.title, authorName: session.user.name });
+    }
 
     if (wasRejectedAtStart) {
+      if (outcome === 'republish') await closeStalePendingRows(db, 'marketplace', id);
       await resolveRejectedRows(db, 'marketplace', id);
     }
 

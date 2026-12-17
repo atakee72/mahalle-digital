@@ -13,7 +13,7 @@ import { moderateText, checkSpamWithGPT, checkImagesWithGPT, createFlaggedConten
 import { alertModerationFlagged } from '../../../../lib/adminAlerts';
 import { shapePostForViewer } from '../../../../lib/forum/commentLike';
 import { resubmitOutcome, postChanged } from '../../../../lib/moderation/resubmitRule';
-import { resolveRejectedRows, insertResubmissionRow } from '../../../../lib/moderation/resubmitStore';
+import { resolveRejectedRows, insertResubmissionRow, readStatusFilter, EDIT_CONFLICT_BODY, closeStalePendingRows } from '../../../../lib/moderation/resubmitStore';
 
 export const PUT: APIRoute = async ({ request, params }) => {
   try {
@@ -153,8 +153,10 @@ export const PUT: APIRoute = async ({ request, params }) => {
       unsetFields.broadcast = '';
     }
 
+    // The status that was READ is part of the filter (AI check = seconds; an admin review may land
+    // meanwhile) -> 409, nothing else is written.
     const updateResult = await announcementsCollection.findOneAndUpdate(
-      { _id: new ObjectId(announcementId) },
+      { _id: new ObjectId(announcementId), ...readStatusFilter(existingAnnouncement.moderationStatus) },
       {
         $set: setFields,
         $push: {
@@ -166,8 +168,8 @@ export const PUT: APIRoute = async ({ request, params }) => {
     );
 
     if (!updateResult) {
-      return new Response(JSON.stringify({ error: 'Failed to update announcement' }), {
-        status: 500,
+      return new Response(EDIT_CONFLICT_BODY, {
+        status: 409,
         headers: { 'Content-Type': 'application/json' }
       });
     }
@@ -175,13 +177,25 @@ export const PUT: APIRoute = async ({ request, params }) => {
     // A member's edit of a rejected item: ONE queue row whatever the AI said; the old rejected rows are done.
     let resubmitResult: ReturnType<typeof mergeModerationResults> = null;
     if (outcome === 'resubmit') {
-      resubmitResult = await insertResubmissionRow(db, {
-        contentType: 'announcement',
-        contentId: announcementId,
-        content: { title: title ?? existingAnnouncement.title, body: cleanBody ?? existingAnnouncement.body, tags },
-        author: { id: userId, name: session.user.name, email: session.user.email },
-        aiResult: mergedModerationResult
-      });
+      try {
+        resubmitResult = await insertResubmissionRow(db, {
+          contentType: 'announcement',
+          contentId: announcementId,
+          content: { title: title ?? existingAnnouncement.title, body: cleanBody ?? existingAnnouncement.body, tags },
+          author: { id: userId, name: session.user.name, email: session.user.email },
+          aiResult: mergedModerationResult
+        });
+      } catch (err) {
+        // no queue row = nobody could ever release it: put the item back to rejected, then answer 500
+        await announcementsCollection.updateOne(
+          { _id: new ObjectId(announcementId) },
+          { $set: { moderationStatus: 'rejected', rejectionReason: (existingAnnouncement as any).rejectionReason ?? null } as any }
+        );
+        throw err;
+      }
+    }
+    if (outcome === 'republish') {
+      await closeStalePendingRows(db, 'announcement', announcementId);
     }
     if (outcome === 'resubmit' || outcome === 'republish') {
       await resolveRejectedRows(db, 'announcement', announcementId);

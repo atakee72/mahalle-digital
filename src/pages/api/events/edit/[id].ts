@@ -14,11 +14,11 @@ import {
 } from '../../../../lib/moderation';
 import { requireMemberSession } from '../../../../lib/auth';
 import { alertModerationFlagged } from '../../../../lib/adminAlerts';
-import { moveChange, originalStart } from '../../../../lib/calendar/eventMove';
+import { moveChange, originalStart, mergeChange } from '../../../../lib/calendar/eventMove';
 import { normalizeSecondCategory } from '../../../../lib/calendar/categories';
-import { tellAboutMove } from '../../../../lib/calendar/eventMoveNotify';
+import { tellAboutMove, sendOwedMoveNotice } from '../../../../lib/calendar/eventMoveNotify';
 import { resubmitOutcome, eventChanged } from '../../../../lib/moderation/resubmitRule';
-import { resolveRejectedRows, insertResubmissionRow } from '../../../../lib/moderation/resubmitStore';
+import { resolveRejectedRows, insertResubmissionRow, readStatusFilter, EDIT_CONFLICT_BODY, closeStalePendingRows } from '../../../../lib/moderation/resubmitStore';
 
 export const PUT: APIRoute = async ({ request, params }) => {
   try {
@@ -79,7 +79,13 @@ export const PUT: APIRoute = async ({ request, params }) => {
         tags: tags ?? existingEvent.tags,
         location: location ?? existingEvent.location,
         startDate: startDate ?? existingEvent.startDate,
-        endDate: endDate ?? existingEvent.endDate
+        endDate: endDate ?? existingEvent.endDate,
+        category: category ?? existingEvent.category,
+        // absent = untouched, null = removed (see the second-category block below)
+        category2: category2 !== undefined ? category2 : existingEvent.category2,
+        capacity: capacity ?? existingEvent.capacity,
+        visibility: visibility ?? existingEvent.visibility,
+        allDay: allDay ?? existingEvent.allDay
       })
     });
     if (outcome === 'blocked') {
@@ -194,11 +200,17 @@ export const PUT: APIRoute = async ({ request, params }) => {
         backAtOriginal = true;
       }
     }
-    // A held edit hides the event, so the notice waits for the admin's approval.
-    if (moved && held) updateFields.moveNoticeOwed = moved;
+    // A held edit hides the event, so the notice waits for the admin's approval. A notice that is
+    // ALREADY owed (a rejected event keeps it) is merged, never overwritten: two different kinds
+    // become 'both' (mergeChange, the same rule the bell rows use). The admin's republish takes the
+    // same route: sendOwedMoveNotice below tells everyone once, whatever is owed.
+    if (moved && (held || outcome === 'republish')) {
+      updateFields.moveNoticeOwed = mergeChange([existingEvent.moveNoticeOwed], moved);
+    }
 
     const updateResult = await eventsCollection.findOneAndUpdate(
-      { _id: new ObjectId(eventId) },
+      // the status that was READ is part of the filter (AI check = seconds) -> 409, nothing else written
+      { _id: new ObjectId(eventId), ...readStatusFilter(existingEvent.moderationStatus) },
       {
         $set: updateFields,
         $push: {
@@ -212,28 +224,42 @@ export const PUT: APIRoute = async ({ request, params }) => {
     );
 
     if (!updateResult) {
-      return new Response(JSON.stringify({ error: 'Failed to update event' }), {
-        status: 500,
+      return new Response(EDIT_CONFLICT_BODY, {
+        status: 409,
         headers: { 'Content-Type': 'application/json' }
       });
     }
 
     // Everyone who answered or saved the event hears about the move (never throws; a held edit
     // is announced on approval instead).
-    if (moved && !held) {
+    if (moved && !held && outcome !== 'republish') {
       await tellAboutMove(db, updateResult, moved, userId);
     }
 
     // A member's edit of a rejected event: ONE queue row whatever the AI said; the old rejected rows are done.
     let resubmitResult: ReturnType<typeof mergeModerationResults> = null;
     if (outcome === 'resubmit') {
-      resubmitResult = await insertResubmissionRow(db, {
-        contentType: 'event',
-        contentId: eventId,
-        content: { title: nextTitle, body: nextBody, tags: nextTags },
-        author: { id: userId, name: session.user.name, email: session.user.email },
-        aiResult: mergedResult
-      });
+      try {
+        resubmitResult = await insertResubmissionRow(db, {
+          contentType: 'event',
+          contentId: eventId,
+          content: { title: nextTitle, body: nextBody, tags: nextTags },
+          author: { id: userId, name: session.user.name, email: session.user.email },
+          aiResult: mergedResult
+        });
+      } catch (err) {
+        // no queue row = nobody could ever release it: put the event back to rejected, then answer 500
+        await eventsCollection.updateOne(
+          { _id: new ObjectId(eventId) },
+          { $set: { moderationStatus: 'rejected', rejectionReason: (existingEvent as any).rejectionReason ?? null } as any }
+        );
+        throw err;
+      }
+    }
+    if (outcome === 'republish') {
+      await closeStalePendingRows(db, 'event', eventId);
+      // tells everyone about a move (this edit's and one a rejected event was still owing), once
+      await sendOwedMoveNotice(db, { contentType: 'event', contentId: eventId });
     }
     if (outcome === 'resubmit' || outcome === 'republish') {
       await resolveRejectedRows(db, 'event', eventId);

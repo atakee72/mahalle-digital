@@ -15,6 +15,37 @@ export async function resolveRejectedRows(db: Db, contentType: ModeratedContentT
   );
 }
 
+/**
+ * The status the edit route READ goes into its update filter: the AI check takes seconds, and an
+ * admin's review (or a second edit) may have changed the item meanwhile. A legacy document without
+ * the field matches `null`. No match = 409 `edit_conflict`, and nothing else is written.
+ */
+export function readStatusFilter(status: string | null | undefined): Record<string, unknown> {
+  return { moderationStatus: status == null ? null : status };
+}
+
+export const EDIT_CONFLICT_BODY = JSON.stringify({ error: 'edit_conflict' });
+
+/**
+ * The item's other still-pending queue rows are stale once the item was rejected and then edited:
+ * approving one would publish text the admin never saw. Closed by a direct write — never through
+ * processReviewAction (no strike, no bell line).
+ */
+export async function closeStalePendingRows(db: Db, contentType: ModeratedContentType, contentId: string): Promise<void> {
+  await db.collection<FlaggedContent>('flaggedContent').updateMany(
+    { contentId, contentType, reviewStatus: 'pending' },
+    {
+      $set: {
+        reviewStatus: 'rejected',
+        resolvedByEdit: true,
+        resolvedByEditAt: new Date(),
+        reviewNotes: 'closed: the item was rejected and then edited',
+        updatedAt: new Date()
+      }
+    }
+  );
+}
+
 /** What the queue row carries when the AI found the edit clean — the human still looks at it. */
 function syntheticResult(): ModerationResult {
   return {
@@ -42,6 +73,7 @@ export async function insertResubmissionRow(
     aiResult: ModerationResult | null;
   }
 ): Promise<ModerationResult> {
+  await closeStalePendingRows(db, p.contentType, p.contentId);
   const result = p.aiResult ?? syntheticResult();
   const row = createFlaggedContentRecord(
     p.contentType,

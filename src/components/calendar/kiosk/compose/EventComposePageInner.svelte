@@ -338,6 +338,8 @@
         inlineError = $t['compose.error.editBlocked'] as string;
       } else if (isEditing && caught instanceof Error && caught.message === 'resubmit_unchanged') {
         inlineError = $t['compose.error.resubmitUnchanged'] as string;
+      } else if (isEditing && caught instanceof Error && caught.message === 'edit_conflict') {
+        inlineError = $t['detail.edit.conflict'] as string;
       } else {
         inlineError =
           caught instanceof Error ? caught.message : 'Veröffentlichen fehlgeschlagen.';
