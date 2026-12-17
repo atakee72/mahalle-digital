@@ -17,16 +17,16 @@ Code: `src/lib/newsletter/*`, `src/pages/api/cron/kiez-brief.ts`, `src/pages/api
 
 ## The test copy before the send
 
-Every scheduled Sunday job first sends the issue to the admin's own address („[Vorschau] …") and a Telegram line, then waits two hours, then sends to the members.
+**Since 2026-12-17 two Vercel crons in `vercel.json` do this, not GitHub** (owner: „ok, test at 15:00 and send at 18:00 utc, go"): `/api/cron/kiez-brief-test` at `0 15 * * 0` sends the issue to the admin's own address („[Vorschau] …") plus a Telegram line with two links (preview, hold); `/api/cron/kiez-brief` at `0 18 * * 0` sends to the members. Vercel starts a cron anywhere inside its hour, so the gap is 2 h 01 to 3 h 59; winter: test 16:00–16:59, send 19:00–19:59 Berlin. Vercel does not retry a missed cron; a missed send leaves the week unclaimed and Monday's fallback sends it. At the end of March move both hours one earlier if the Berlin times should stay.
 
 - Looks fine: do nothing.
-- Something is wrong: GitHub → Actions → the running „Kiez-Brief" job → Cancel. Sunday's send is stopped. The Monday 08:00 fallback will send the issue unless the cause is fixed (or the week is deliberately given up) before then.
+- Something is wrong: open `/admin/kiez-brief` (the „Anhalten" link in the Telegram line) and press „Diese Ausgabe anhalten". The hold is a claimed row (`skipped: 'held'`), so Sunday's send AND Monday's fallback stay silent. „Ausgabe freigeben" deletes that row: lifted on Sunday or Monday, the issue goes out with the Monday 06:00 UTC run or the manual GitHub button (Actions → „Kiez-Brief (manual send)"); from Tuesday on the week is skipped. Holding works on a Berlin Sunday or Monday only. A hold placed before the test cron ran also suppresses the test copy. Pressed while the send is running, the page says „Der Versand läuft gerade" — too late.
 - No test copy arrived but Telegram says „Testausgabe konnte nicht verschickt werden": the members' mail still goes out as planned; look at Sentry.
 - A manual dispatch (`gh workflow run kiez-brief.yml`) skips the test copy and the wait.
 
 ## Watching a run
 
-- `gh run list --workflow=kiez-brief.yml` — the job is scheduled for 15:00 Berlin (13:00 UTC; 14:00 Berlin in winter) and GitHub starts scheduled runs 0–4 h late: test copy 15:00 to ~19:00, the members' mail two hours after it (17:00 at the earliest). If the run never arrives, the Monday 06:00 UTC cron (`fetch-daily`) sends the issue instead (the fallback start is for Berlin Mondays only; on other days the job only sends a waiting group, see below).
+- The Telegram lines are the record of a Sunday (test copy, then „verschickt"); the row's `claimedAt` is the send time. The GitHub workflow has no schedule any more, only the manual button (`gh run list --workflow=kiez-brief.yml` shows manual sends only). If the send cron never fires, the Monday 06:00 UTC cron (`fetch-daily`) sends the issue instead (the fallback start is for Berlin Mondays only; on other days the job only sends a waiting group, see below).
 - The route answers JSON `{ week, outcome, recipients }`; `outcome` is `sent` (with `group` and `more`), `claimed-elsewhere`, `quiet`, `no-recipients`, `not-configured`, `not-due` or `failed` (see the workflow log).
 - A failed batch is a Sentry issue and the week stays claimed — it is not retried.
 
@@ -36,10 +36,10 @@ Every scheduled Sunday job first sends the issue to the admin's own address („
 - **„Neu bei Mahalle" picks official announcements by `date` inside the seven days before the send, at most three.** Pinned or not plays no part: unpinning does not take one out, pinning does not put one in.
 - **Read-only preview:** `node --env-file=.env --import tsx scratchpad/brief-preview-prod.mts` runs `loadIssueData()` with the current time against prod (no claim, no send) and prints the announcements and blog slugs. The blog entry is fed in by hand there; the real run reads the deployed build.
 
-## The fallback can overtake the Sunday job (found 2026-12-14, nothing changed yet)
+## The fallback can overtake the Sunday job (found 2026-12-14; answered 2026-12-17 by the move to Vercel crons, see „The test copy before the send")
 - **What happened to 2026-W50:** GitHub started Sunday's afternoon news fetch on Monday 04:22 UTC and the Kiez-Brief job at 04:42 UTC. In Berlin it was Monday, no issue was claimed, so the fetch's `sendKiezBrief({ fallback: true })` sent group 1 (75) at 04:22 — the test copy step twenty minutes later answered „already claimed" and the owner had no two hours. The job's start has drifted from 14:19 UTC (4 Oct) to 21:33 UTC (6 Dec) to Monday 04:42 UTC (13 Dec).
 - **Read the row, not the workflow:** `kiezBriefIssues` → `fallback: true` names the sender; `more: true` = a group is still waiting for the first fetch of the next UTC day.
-- **Vercel Hobby allows 100 cron jobs per project**, each at most once a day, started somewhere within its hour (Vercel docs, read 2026-12-14). The older line „both cron slots are taken" in the workflow comments is out of date. A move of test copy and send to two Vercel crons with a „hold this week" switch was PROPOSED to the owner on 2026-12-14 and is waiting for his word; a weekly cron on Hobby is not yet tried.
+- **Vercel Hobby allows 100 cron jobs per project**, each at most once a day, started somewhere within its hour (Vercel docs, read 2026-12-14). The older line „both cron slots are taken" in the workflow comments is out of date. The move of test copy and send to two Vercel crons with a hold was built on 2026-12-17 (plan: `docs/superpowers/plans/2026-12-17-kiez-brief-vercel-crons.md`). A weekly cron on Hobby is proven only when the first Sunday (20 Dec) has run.
 
 ## More members than one day's quota: groups
 

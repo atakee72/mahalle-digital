@@ -175,6 +175,7 @@ Server notes: `src/pages/api/news/CLAUDE.md`; UI notes: `src/components/newsboar
 - **Twelve RSS feeds since 2026-12-07 (`a8cc2ddd`)**: Bezirksamt Neukölln (two feeds) and Entwicklungsstadt joined; a feed may carry a keep rule (age cap, Neukölln mention) — `src/lib/newsboard/feedFilter.ts`, list and the sources left out in the server notes.
 - **Two daily fetches** of `/api/news/fetch-daily`: the Vercel cron (06:00 UTC) and `.github/workflows/news-afternoon-fetch.yml` (GitHub starts it hours late). Dedup is by `sourceUrl`/`title`.
 - The morning cron also carries the forum digest, the blog announce and the Kiez-Brief fallback (`sendKiezBrief({ fallback: true })`).
+- **Kiez-Brief on Vercel crons since 2026-12-17:** `vercel.json` rings the test copy (Sunday 15:00 UTC) and the send (18:00 UTC); GitHub keeps only a manual button. The admin can hold the week on `/admin/kiez-brief` (a claimed row `skipped: 'held'`) — `docs/runbooks/kiez-brief.md` → „The test copy before the send".
 - **Sections are derived, not stored**: `resolveSektion()` in `src/lib/newsboard/newsTaxonomy.ts` must cover GPT's category list in `fetch-daily.ts` (pinned by a test) — change both in one commit.
 - Order: today's articles by `aiRelevanceScore`, older days by publish time; Kiez/Neukölln sources print as ink cards.
 
