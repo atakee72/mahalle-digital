@@ -1,6 +1,6 @@
 # Kiez-Brief on Vercel crons, with a hold — Implementation Plan
 
-> **Status 2026-12-17 01:37: the owner said go with the hours settled** („ok, test at 15:00 and send at 18:00 utc, go"): test copy `0 15 * * 0`, send `0 18 * * 0` (UTC). Tasks 1–3 are built on a branch; his own review and his word for merge and push are still open. Earlier status, 01:35: proposed, nothing built.
+> **Status 2026-12-17 01:37: the owner said go with the hours settled** („ok, test at 15:00 and send at 18:00 utc, go"): test copy `0 15 * * 0`, send `0 18 * * 0` (UTC). Built, reviewed and, on his word („yes, merge and push"), merged and pushed as `54943aed` at 02:00; the production deployment succeeded, so the weekly expressions were accepted. Open: the first Sunday (20 Dec) as the real proof. Earlier status, 01:35: proposed, nothing built.
 
 **Goal:** the Sunday test copy and the members' mail no longer depend on GitHub's late scheduler; the owner can still stop an issue after seeing the test copy.
 
