@@ -7,6 +7,7 @@ import { ReportContentSchema, REPORT_REASON_LABELS } from '../../../schemas/mode
 import { parseRequestBody } from '../../../schemas/validation.utils';
 import { requireMemberSession } from '../../../lib/auth';
 import { alertReport } from '../../../lib/adminAlerts';
+import { notify, moderationTarget } from '../../../lib/notifications';
 
 export const POST: APIRoute = async ({ request }) => {
   try {
@@ -134,6 +135,17 @@ export const POST: APIRoute = async ({ request }) => {
       });
     }
 
+    // Bell line for an ADMIN author only: their content was reported (reporter not named; never throws).
+    const notifyAdminAuthorReported = (adminId: string) => {
+      const excerpt = (contentSnapshot.title ?? contentSnapshot.body ?? '').slice(0, 80);
+      return notify({
+        userId: adminId,
+        type: 'moderation',
+        target: { ...moderationTarget(contentType, contentId, excerpt), href: '/admin/moderation' },
+        meta: { outcome: 'reported', contentKind: contentType, sourceId: contentId }
+      });
+    };
+
     const flaggedCollection = db.collection<FlaggedContent>('flaggedContent');
 
     // Check if this content already has a pending report
@@ -171,6 +183,14 @@ export const POST: APIRoute = async ({ request }) => {
         await alertReport({ contentType, title: contentSnapshot.title, reason: REPORT_REASON_LABELS[reason] || reason });
       }
 
+      if (authorId && ObjectId.isValid(authorId)) {
+        const existingAuthor = await db.collection('users').findOne(
+          { _id: new ObjectId(authorId) },
+          { projection: { role: 1 } }
+        );
+        if (existingAuthor?.role === 'admin') await notifyAdminAuthorReported(authorId);
+      }
+
       return new Response(JSON.stringify({
         success: true,
         message: 'Thank you for reporting. Our team will review this content.',
@@ -185,7 +205,7 @@ export const POST: APIRoute = async ({ request }) => {
     const usersCollection = db.collection('users');
     const contentAuthor = authorId ? await usersCollection.findOne(
       { _id: new ObjectId(authorId) },
-      { projection: { name: 1, email: 1 } }
+      { projection: { name: 1, email: 1, role: 1 } }
     ) : null;
 
     // Create new flagged content record
@@ -248,6 +268,8 @@ export const POST: APIRoute = async ({ request }) => {
     if (session.user.role !== 'admin') {
       await alertReport({ contentType, title: contentSnapshot.title, reason: REPORT_REASON_LABELS[reason] || reason });
     }
+
+    if (contentAuthor?.role === 'admin' && authorId) await notifyAdminAuthorReported(authorId);
 
     return new Response(JSON.stringify({
       success: true,

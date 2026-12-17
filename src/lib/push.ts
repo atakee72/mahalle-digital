@@ -93,7 +93,8 @@ export function buildPushPayload(
       break;
     case 'moderation': {
       const noun = meta?.contentKind === 'comment' ? 'Kommentar' : 'Beitrag';
-      if (meta?.outcome === 'rejected') body = `Dein ${noun} wurde abgelehnt — Details in deinem Profil`;
+      if (meta?.outcome === 'reported') body = `Dein ${noun} wurde gemeldet`;
+      else if (meta?.outcome === 'rejected') body = `Dein ${noun} wurde abgelehnt — Details in deinem Profil`;
       else if (meta?.outcome === 'warned') body = `Dein ${noun} ist veröffentlicht — mit Hinweis`;
       else body = `Dein ${noun} ist veröffentlicht`;
       break;

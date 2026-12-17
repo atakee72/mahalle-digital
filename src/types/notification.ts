@@ -12,7 +12,7 @@ export interface NotificationTarget {
 }
 
 export interface NotificationMeta {
-  outcome?: 'approved' | 'warned' | 'rejected';
+  outcome?: 'approved' | 'warned' | 'rejected' | 'reported';
   /** Strike NUMBER after this rejection (CD copy: „{n}. Verwarnung") — set on rejections only. */
   strikeCount?: number;
   /** What was moderated ('topic' | 'comment' | …) — target.contentType can't carry this

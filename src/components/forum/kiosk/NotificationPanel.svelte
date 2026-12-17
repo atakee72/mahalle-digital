@@ -274,6 +274,9 @@
       case 'moderation': {
         const isComment = it.meta?.contentKind === 'comment';
         const o = it.meta?.outcome;
+        if (o === 'reported') {
+          return isComment ? $t['nc.mod.reportedComment'] : tStr($t['nc.mod.reported'], { title });
+        }
         if (o === 'rejected') {
           const n = String(it.meta?.strikeCount ?? 1);
           return tStr($t[isComment ? 'nc.mod.rejectedComment' : 'nc.mod.rejected'], { n });
