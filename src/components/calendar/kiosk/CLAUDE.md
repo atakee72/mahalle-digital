@@ -49,7 +49,7 @@ Calendar reached parity with forum on 2026-05-12 (commit `3bad8d15`). The visual
 
 ### Edit-path moderation (events)
 - API at `/api/events/edit/[id].ts` exports `PUT` (NOT `POST` — mirrors `/api/topics/edit/[id]`'s verb). Re-runs `moderateText + checkSpamWithGPT + tag moderation` in parallel on every edit (mirroring create-path in `events/create.ts`). Flag → flip `moderationStatus` to `pending`, clear `rejectionReason`, write a new `flaggedContent` record.
-- Edits are **blocked** with `403 'edit_blocked_by_moderation'` while the existing event is `pending` / `rejected` / `hasWarningLabel`. Author can delete + recreate if they want to amend.
+- Edits are **blocked** with `403 'edit_blocked_by_moderation'` while the existing event is `pending` or `hasWarningLabel`. **Since 2026-12-17 a `rejected` event is editable** (API and `events/edit/[id].astro`): member → back to the queue, admin → online at once; a reject keeps `moveNoticeOwed`. Full note: `src/components/admin/CLAUDE.md` → „Editing a rejected item sends it to the queue again".
 - This mirrors the forum topics-edit gate. Pre-fix, an author could publish clean then edit dirty — that bypass is closed.
 
 **Link check (2026-10-31):** every link in an event's text is looked up in Google Safe Browsing inside `moderateContent()` on create and edit; a hit queues the event — rules in `docs/reference/content-moderation.md` (short version: root CLAUDE.md → „Content Moderation“).
