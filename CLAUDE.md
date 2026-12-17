@@ -36,6 +36,7 @@ node scripts/smoke-auth.mjs <base>  # auth smoke: 15 fixed requests — run agai
 - **Dead-code tools** (Knip, Fallow) are read-only: never installed, never `fix`. Their false positives and the KEEP list are in the reference file.
 - **Worktree hygiene (2026-11-07):** a subagent dispatched with `isolation: "worktree"` leaves `.claude/worktrees/agent-<id>` + branch `worktree-agent-<id>` after a merged run. After each merge: `git worktree list` + `git branch --merged main | grep worktree-agent`, then `git worktree remove <path>` + `git branch -d <branch>`. The hand-made `ui-polish` worktree is NOT one of these (`docs/peer-brief-ui-polish.md`).
 - **Ending a session (2026-12-17):** after a finished job, save everything (docs routine + handoff), then `/clear`; `/compact` only mid-task. Reasons: `docs/reference/ci-and-tooling.md` → „Ending a session".
+- **Prompt audit (2026-12-17, `e1ffc054`):** this file was checked once with `/doctor prompt-audit CLAUDE.md`; what was fixed, what was left and the limits: `docs/reference/ci-and-tooling.md` → „Prompt audit of the root `CLAUDE.md`".
 - Full notes (CI history, Vercel Node banner, the dead-code sweep record): `docs/reference/ci-and-tooling.md`.
 
 ## Project Structure

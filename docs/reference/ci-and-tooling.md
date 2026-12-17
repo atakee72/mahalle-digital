@@ -34,3 +34,14 @@ Owner's rule for Claude Code sessions in this repo.
 - **`/compact` only in the middle of a task**, when reasoning that is in no file yet has to survive (a half-run plan, an open debugging trail). Give it a focus: `/compact keep the cron plan`.
 - **Why:** `/clear` starts empty but reloads the root `CLAUDE.md`, the auto-memory index and the handoff (the SessionStart hook fires on a clear too); the old session stays reachable with `/resume`. `/compact` keeps a summary AND re-attaches the body of every skill invoked in the session (up to 5,000 tokens each, 25,000 together) and up to five recently read files, so a long session stays large after it (measured 2026-12-17: 131k of 400k still used after a compact).
 - Source: the Claude Code docs (context-window, skills, hooks), read on 2026-12-17. Writing state to files and then clearing is not named there as a pattern; it follows from what each command keeps.
+
+### Prompt audit of the root `CLAUDE.md` (2026-12-17, `e1ffc054`)
+
+`/doctor prompt-audit CLAUDE.md` (the `claude-api` skill's audit for instruction files) was run once on the root file, against Claude Fable 5.2.
+
+- **What it is good for:** stale facts. It checked 150 named paths by name and about ten facts against the code. Five were wrong and are fixed: the `components/` comment still said React, the `auth/` comment named one route of nine, `API_ALLOWLIST` lacked `/api/hooks/sentry`, the member-gate route count was old (31 files call the helper today), and `TOUR_DEPTH_ANSWERS.md` lives in `design/handoffs/`. The sentence „Read that file" in the intro was reworded too.
+- **What it found nothing of:** shouting, workarounds for older models, rules without a reason.
+- **Left on purpose (owner chose findings 1–6 only):** the history wording in the Kiez dashboard and tour sections, the „removed on …" brackets in Tech Stack and Data Fetching, the „as before" comment in the API route sample, the colour-trial notes in the accent table.
+- **Open question for the owner:** „When I say yellow, red, green" in Color Palette. The palette names no red or green; which tokens are meant today?
+- **Limits of that run:** the root file only (the area `CLAUDE.md` files and `docs/reference/*` were not audited); most behaviour claims were not checked against code; no git history, because the audit needs git 2.45 and this WSL has 2.43.
+- **Cost:** the skill text and its guide filled about 59 % of the 400k window in a fresh session. Run it in a session of its own and `/clear` afterwards.
