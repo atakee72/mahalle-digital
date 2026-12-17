@@ -104,9 +104,13 @@
           <div class="font-dmmono" style="font-size: 10px; color: var(--k-ink-mute); margin-top: 2px;">{r.author}{r.note ? ` · ${r.note}` : ''}</div>
         </div>
         <div style="display: flex; align-items: center; gap: 8px; white-space: nowrap;">
-          <AdmStrikeDots n={r.from} size={7} />
-          <span class="font-dmmono" style="font-size: 10px; color: var(--k-ink-mute);">→</span>
-          <AdmStrikeDots n={r.to} size={7} />
+          {#if r.closedOnly}
+            <span class="font-dmmono" style="font-size: 10px; color: var(--k-ink-mute);">{$t['admin.modal.bulk.closedOnly']}</span>
+          {:else}
+            <AdmStrikeDots n={r.from} size={7} />
+            <span class="font-dmmono" style="font-size: 10px; color: var(--k-ink-mute);">→</span>
+            <AdmStrikeDots n={r.to} size={7} />
+          {/if}
           {#if r.ban}
             <span class="font-dmmono" style="font-size: 9.5px; font-weight: 600; color: var(--k-paper); background: var(--k-danger); padding: 2px 8px; border-radius: var(--k-radius-sm); border: 1px solid var(--k-ink);">{$t['admin.modal.bulk.banBadge']}</span>
           {/if}

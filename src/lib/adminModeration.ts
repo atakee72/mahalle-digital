@@ -111,6 +111,8 @@ export interface FlaggedItem {
   // Task-2 additions — author strike/ban context surfaced on the card.
   authorStrikes: number;
   authorIsBanned: boolean;
+  // True when the author account is an admin: a reject only closes the report.
+  authorIsAdmin?: boolean;
 
   // AI Moderation details (only for source: 'ai_moderation')
   decision: AdmModerationDecision;
@@ -182,6 +184,8 @@ export interface BulkDeltaRow {
   from: number;
   to: number;
   ban: boolean;
+  /** admin author: the reject only closes the report, nothing is counted */
+  closedOnly?: boolean;
   note: string | null;
 }
 
@@ -217,6 +221,24 @@ export function computeBulkDeltas(items: FlaggedItem[]): BulkDeltaRow[] {
   for (const item of items) {
     if (!item._id) continue;
     const { authorId } = item;
+
+    // An admin author's content stays online and collects no strike: the row
+    // shows the unchanged count and does not advance the author's running total.
+    if (item.authorIsAdmin) {
+      const same = running.has(authorId) ? running.get(authorId)! : item.authorStrikes;
+      rows.push({
+        id: item._id,
+        title: item.title || (item.body ? `„${item.body.slice(0, 76)}…“` : null),
+        contentType: item.contentType,
+        author: item.authorName ?? item.authorId,
+        from: same,
+        to: same,
+        ban: false,
+        closedOnly: true,
+        note: null,
+      });
+      continue;
+    }
 
     const from = running.has(authorId) ? running.get(authorId)! : item.authorStrikes;
     const to = Math.min(from + 1, 3);

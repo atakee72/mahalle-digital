@@ -45,6 +45,7 @@ export const POST: APIRoute = async ({ request }) => {
       id: string;
       status: string;
       strikeCount?: number;
+      closedOnly?: boolean;
       error?: string;
     }> = [];
     let bansTriggered = 0;
@@ -71,7 +72,8 @@ export const POST: APIRoute = async ({ request }) => {
         results.push({
           id: itemId,
           status: result.reviewStatus,
-          strikeCount: result.strikeCount
+          strikeCount: result.strikeCount,
+          ...(result.closedOnly ? { closedOnly: true } : {})
         });
 
         if (result.userBanned) {
@@ -89,11 +91,13 @@ export const POST: APIRoute = async ({ request }) => {
 
     // Count results
     const succeeded = results.filter(r => r.status === 'approved' || r.status === 'rejected').length;
+    const closedOnly = results.filter(r => r.closedOnly).length;
     const failed = results.filter(r => r.status === 'failed').length;
     const notFound = flaggedContentIds.length - flaggedItems.length;
 
     const actionWord = action === 'approve' ? 'approved' : 'rejected';
     let message = `Bulk action complete: ${succeeded} ${actionWord}`;
+    if (closedOnly > 0) message += `, ${closedOnly} closed only (admin author, stays online)`;
     if (alreadyProcessed > 0) message += `, ${alreadyProcessed} already processed`;
     if (failed > 0) message += `, ${failed} failed`;
     if (notFound > 0) message += `, ${notFound} not found`;
@@ -103,7 +107,8 @@ export const POST: APIRoute = async ({ request }) => {
       success: true,
       message,
       results,
-      bansTriggered
+      bansTriggered,
+      closedOnly
     }), {
       status: 200,
       headers: { 'Content-Type': 'application/json' }

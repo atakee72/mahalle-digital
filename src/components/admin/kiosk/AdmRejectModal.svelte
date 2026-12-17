@@ -40,7 +40,9 @@
     onConfirm: (reason: string, notes: string) => void;
   } = $props();
 
-  const isBanBremse = $derived(item.authorStrikes >= 2);
+  // Admin author: the reject only closes the report (server rule) — no strike, no ledger.
+  const isAdminAuthor = $derived(item.authorIsAdmin === true);
+  const isBanBremse = $derived(!isAdminAuthor && item.authorStrikes >= 2);
   const newStrikeN = $derived(Math.min(item.authorStrikes + 1, 3));
   const authorLabel = $derived(item.authorName ?? item.authorId);
 
@@ -57,7 +59,7 @@
   let ledgerLoading = $state(false);
 
   onMount(() => {
-    if (!isBanBremse) return;
+    if (!isBanBremse) return; // never for an admin author (isBanBremse is false then)
     void fetchLedger();
   });
 
@@ -190,7 +192,7 @@
       <label for="adm-reject-reason" class="font-dmmono" style="font-size: 10.5px; letter-spacing: 0.1em; color: var(--k-ink-soft); text-transform: uppercase;">
         {$t['admin.modal.reject.reasonLabel']} <span style="color: var(--k-danger);">*</span>
       </label>
-      <span class="font-dmmono" style="font-size: 9.5px; color: var(--k-ink-mute);">{$t['admin.modal.reject.reasonHint']}</span>
+      <span class="font-dmmono" style="font-size: 9.5px; color: var(--k-ink-mute);">{isAdminAuthor ? $t['admin.modal.reject.reasonHintAdmin'] : $t['admin.modal.reject.reasonHint']}</span>
     </div>
     <textarea
       id="adm-reject-reason"
@@ -221,7 +223,11 @@
     ></textarea>
   </div>
 
-  {#if !isBanBremse}
+  {#if isAdminAuthor}
+    <div style="background: var(--k-paper); border: 1px solid var(--k-rule); border-radius: var(--k-radius-md); padding: 10px 14px; margin-bottom: 18px; font-size: 12.5px; line-height: 1.45;">
+      {$t['admin.modal.reject.adminAuthor']}
+    </div>
+  {:else if !isBanBremse}
     <!-- ── Strike consequence box (normal mode) ── -->
     <div style="background: rgba(200,136,30,0.08); border: 1.5px solid var(--k-warn); border-radius: var(--k-radius-md); padding: 10px 14px; margin-bottom: 18px; display: flex; align-items: center; gap: 12px;">
       <span style="display: inline-flex; gap: 3px; align-items: center;">
@@ -253,7 +259,7 @@
   <div style="display: flex; gap: 10px; justify-content: flex-end;">
     <AdmActionBtn variant="outline" onclick={onCancel}>{$t['admin.modal.cancel']}</AdmActionBtn>
     <AdmActionBtn variant="danger" disabled={!canSubmit} onclick={handleConfirm}>
-      {isBanBremse ? $t['admin.modal.ban.cta'] : $t['admin.modal.reject.cta']}
+      {isAdminAuthor ? $t['admin.modal.reject.ctaClose'] : isBanBremse ? $t['admin.modal.ban.cta'] : $t['admin.modal.reject.cta']}
     </AdmActionBtn>
   </div>
 </AdmModalShell>

@@ -11,6 +11,7 @@ import { findBlogCommentParent } from './blog/blogCommentParent';
 import { notifyForumSubscribersOnApproval } from './forum/forumNotify';
 import { invalidateKiezKontext } from './kiez/kontext';
 import { sendOwedMoveNotice } from './calendar/eventMoveNotify';
+import { effectiveReviewAction } from './moderation/adminAuthorRule';
 
 const MAX_STRIKES = 3;
 
@@ -28,17 +29,31 @@ export interface ReviewResult {
   reviewStatus: 'approved' | 'rejected';
   strikeCount?: number;
   userBanned?: boolean;
+  /** a reject on an admin author's content: the report was closed, the content stays online */
+  closedOnly?: boolean;
 }
 
 export async function processReviewAction(
   db: Db,
   flaggedContent: FlaggedContent,
-  action: 'approve' | 'reject' | 'approve_with_warning',
+  requestedAction: 'approve' | 'reject' | 'approve_with_warning',
   reviewerId: string,
   options?: { rejectionReason?: string; warningText?: string; notes?: string }
 ): Promise<ReviewResult> {
   const flaggedCollection = db.collection<FlaggedContent>('flaggedContent');
   const usersCollection = db.collection<User>('users');
+
+  // A reject on an admin account's content only closes the report (rule in
+  // moderation/adminAuthorRule.ts): the rest runs as an approval.
+  let authorIsAdmin = false;
+  if (flaggedContent.authorId && ObjectId.isValid(flaggedContent.authorId)) {
+    const author = await usersCollection.findOne(
+      { _id: new ObjectId(flaggedContent.authorId) },
+      { projection: { role: 1 } }
+    );
+    authorIsAdmin = author?.role === 'admin';
+  }
+  const { action, closedOnly } = effectiveReviewAction(requestedAction, authorIsAdmin ? 'admin' : undefined);
 
   const isRejection = action === 'reject';
   const hasWarning = action === 'approve_with_warning';
@@ -52,7 +67,10 @@ export async function processReviewAction(
         reviewStatus: newReviewStatus,
         reviewedBy: reviewerId,
         reviewedAt: new Date(),
-        reviewNotes: options?.notes || undefined,
+        reviewNotes: closedOnly
+          ? (options?.notes || options?.rejectionReason || undefined)
+          : (options?.notes || undefined),
+        ...(closedOnly ? { closedForAdminAuthor: true } : {}),
         rejectionReason: isRejection ? (options?.rejectionReason || undefined) : undefined,
         hasWarningLabel: hasWarning,
         warningText: hasWarning ? (options?.warningText || undefined) : undefined,
@@ -260,7 +278,7 @@ export async function processReviewAction(
   // An item the author already deleted gets no „ist veröffentlicht" row (it would
   // point at nothing); a rejection still notifies — it carries the strike.
   const announceOutcome = isRejection || flaggedContent.contentDeleted !== true;
-  if (announceOutcome && flaggedContent.contentId && flaggedContent.contentType && flaggedContent.authorId) {
+  if (announceOutcome && !authorIsAdmin && flaggedContent.contentId && flaggedContent.contentType && flaggedContent.authorId) {
     const excerpt = (flaggedContent.title ?? flaggedContent.body ?? '').slice(0, 80);
     const flaggedAny = flaggedContent as any;
     // A moderated COMMENT deep-links to its parent post when we know it
@@ -300,6 +318,7 @@ export async function processReviewAction(
 
   return {
     reviewStatus: newReviewStatus,
+    ...(closedOnly ? { closedOnly: true } : {}),
     strikeCount: isRejection ? newStrikeCount : undefined,
     userBanned: isRejection ? userBanned : undefined
   };

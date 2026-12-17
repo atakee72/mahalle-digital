@@ -243,7 +243,7 @@
     id: string,
     action: 'approve' | 'reject' | 'approve_with_warning',
     opts?: { rejectionReason?: string; warningText?: string; notes?: string }
-  ): Promise<{ ok: boolean; userBanned?: boolean; strikeCount?: number }> {
+  ): Promise<{ ok: boolean; userBanned?: boolean; strikeCount?: number; closedOnly?: boolean }> {
     const label =
       action === 'reject'
         ? $t['admin.act.pendingReject']
@@ -293,7 +293,7 @@
 
       void fetchQueue(); // refresh counts + backfill this page from the server
 
-      return { ok: true, userBanned: json.userBanned, strikeCount: json.strikeCount };
+      return { ok: true, userBanned: json.userBanned, strikeCount: json.strikeCount, closedOnly: json.closedOnly === true };
     } catch (err) {
       const endActioning = new Map(actioning);
       endActioning.delete(id);
@@ -355,7 +355,10 @@
     const result = await runSingleAction(item._id, 'reject', { rejectionReason: reason, notes });
     if (!result.ok) return; // runSingleAction already surfaced the error toast
 
-    if (result.userBanned) {
+    if (result.closedOnly) {
+      // Admin author: the report was closed, the content stays online.
+      showToast($t['admin.toast.reject.closedOnly'], { type: 'success' });
+    } else if (result.userBanned) {
       // §08 — ban toast. Only ever reachable via the confirmed Ban-Bremse
       // checkbox (AdmRejectModal.canSubmit gates the CTA) — never casual.
       showToast(tStr($t['admin.toast.ban.title'], { author }), {

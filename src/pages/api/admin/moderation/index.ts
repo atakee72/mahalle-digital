@@ -85,7 +85,7 @@ export const GET: APIRoute = async ({ request, url }) => {
     const authors = authorIds.length
       ? await db.collection('users')
           .find({ _id: { $in: authorIds.map((id) => new ObjectId(id)) } },
-                { projection: { moderationStrikes: 1, isBanned: 1 } })
+                { projection: { moderationStrikes: 1, isBanned: 1, role: 1 } })
           .toArray()
       : [];
     const byId = new Map(authors.map((a) => [a._id.toString(), a]));
@@ -93,6 +93,7 @@ export const GET: APIRoute = async ({ request, url }) => {
       ...i,
       authorStrikes: byId.get(i.authorId)?.moderationStrikes ?? 0,
       authorIsBanned: byId.get(i.authorId)?.isBanned === true,
+      authorIsAdmin: byId.get(i.authorId)?.role === 'admin',
     }));
 
     return new Response(JSON.stringify({

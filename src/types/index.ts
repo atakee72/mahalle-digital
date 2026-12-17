@@ -337,6 +337,8 @@ export interface FlaggedContent {
   reviewedBy?: string;
   reviewedAt?: Date;
   reviewNotes?: string;
+  /** a reject on an admin author's content only closed the report */
+  closedForAdminAuthor?: boolean;
   rejectionReason?: string;
 
   // Set when the author self-deletes the content while a report/flag is open.
