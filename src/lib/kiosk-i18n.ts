@@ -1593,6 +1593,10 @@ const de = {
   'admin.modal.reject.adminAuthor': 'Inhalt eines Admin-Kontos: Er bleibt online, die Meldung wird geschlossen. Keine Verwarnung.',
   'admin.modal.reject.ctaClose': 'Meldung schließen',
   'admin.modal.reject.reasonHintAdmin': 'nur fürs Protokoll',
+  'admin.modal.reject.kickerClose': 'MELDUNG · EIGENER INHALT',
+  'admin.modal.reject.titleClose': 'Meldung',
+  'admin.modal.reject.titleAccentClose': 'schließen',
+  'admin.modal.reject.reasonLabelAdmin': 'Notiz zur Meldung',
   'admin.modal.ban.badge': 'BAN-BREMSE · 3. VERWARNUNG',
   'admin.modal.ban.kicker': 'ABLEHNEN · MIT FOLGEN',
   'admin.modal.ban.title': 'Diese Ablehnung',
@@ -1637,6 +1641,7 @@ const de = {
   'admin.toast.bulk.alreadyProcessed': '{n} bereits bearbeitet',
   'admin.toast.bulk.failed': '{n} fehlgeschlagen',
   'admin.toast.bulk.banned': '{n} Konto/Konten gesperrt',
+  'admin.toast.bulk.closedOnly': '{n} Meldung(en) geschlossen, Inhalt bleibt online (Admin-Konto)',
 
   // ── History (Protokoll) table — Task 8 ──────────────────────────────────
   'admin.hist.col.date': 'Datum',
@@ -3774,6 +3779,10 @@ const en: Dict = {
   'admin.modal.reject.adminAuthor': 'Inhalt eines Admin-Kontos: Er bleibt online, die Meldung wird geschlossen. Keine Verwarnung.',
   'admin.modal.reject.ctaClose': 'Meldung schließen',
   'admin.modal.reject.reasonHintAdmin': 'nur fürs Protokoll',
+  'admin.modal.reject.kickerClose': 'MELDUNG · EIGENER INHALT',
+  'admin.modal.reject.titleClose': 'Meldung',
+  'admin.modal.reject.titleAccentClose': 'schließen',
+  'admin.modal.reject.reasonLabelAdmin': 'Notiz zur Meldung',
   'admin.modal.ban.badge': 'BAN-BREMSE · 3. VERWARNUNG',
   'admin.modal.ban.kicker': 'ABLEHNEN · MIT FOLGEN',
   'admin.modal.ban.title': 'Diese Ablehnung',
@@ -3819,6 +3828,7 @@ const en: Dict = {
   'admin.toast.bulk.alreadyProcessed': '{n} bereits bearbeitet',
   'admin.toast.bulk.failed': '{n} fehlgeschlagen',
   'admin.toast.bulk.banned': '{n} Konto/Konten gesperrt',
+  'admin.toast.bulk.closedOnly': '{n} Meldung(en) geschlossen, Inhalt bleibt online (Admin-Konto)',
 
   // ── History (Protokoll) table — Task 8 ──────────────────────────────────
   'admin.hist.col.date': 'Date',

@@ -50,7 +50,8 @@
   let notes = $state('');
   let checked = $state(false);
 
-  const canSubmit = $derived(reason.trim().length > 0 && (!isBanBremse || checked));
+  // Admin author: only a report is closed, the note is optional.
+  const canSubmit = $derived(isAdminAuthor || (reason.trim().length > 0 && (!isBanBremse || checked)));
 
   // ── Ban-Bremse ledger fetch (Task 2 API) ────────────────────────────────
   type LedgerEntry = { date: string; contentType: string; reason: string; title: string | null };
@@ -126,12 +127,12 @@
   <!-- ── Head: kicker + title (page accent, not the danger accent) ── -->
   <div style="margin-bottom: 16px;">
     <div class="font-dmmono" style="font-size: 10px; letter-spacing: 0.14em; color: var(--k-accent);">
-      {isBanBremse ? $t['admin.modal.ban.kicker'] : $t['admin.modal.reject.kicker']}
+      {isAdminAuthor ? $t['admin.modal.reject.kickerClose'] : isBanBremse ? $t['admin.modal.ban.kicker'] : $t['admin.modal.reject.kicker']}
     </div>
     <h2 class="font-bricolage" style="margin: 6px 0 0; font-size: 26px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.05;">
-      {isBanBremse ? $t['admin.modal.ban.title'] : $t['admin.modal.reject.title']}
+      {isAdminAuthor ? $t['admin.modal.reject.titleClose'] : isBanBremse ? $t['admin.modal.ban.title'] : $t['admin.modal.reject.title']}
       <span class="font-instrument" style="font-style: italic; font-weight: 400; color: var(--k-accent);">
-        {isBanBremse ? $t['admin.modal.ban.titleAccent'] : $t['admin.modal.reject.titleAccent']}
+        {isAdminAuthor ? $t['admin.modal.reject.titleAccentClose'] : isBanBremse ? $t['admin.modal.ban.titleAccent'] : $t['admin.modal.reject.titleAccent']}
       </span>
     </h2>
   </div>
@@ -190,7 +191,7 @@
   <div style="margin-bottom: 14px;">
     <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 5px;">
       <label for="adm-reject-reason" class="font-dmmono" style="font-size: 10.5px; letter-spacing: 0.1em; color: var(--k-ink-soft); text-transform: uppercase;">
-        {$t['admin.modal.reject.reasonLabel']} <span style="color: var(--k-danger);">*</span>
+        {#if isAdminAuthor}{$t['admin.modal.reject.reasonLabelAdmin']}{:else}{$t['admin.modal.reject.reasonLabel']} <span style="color: var(--k-danger);">*</span>{/if}
       </label>
       <span class="font-dmmono" style="font-size: 9.5px; color: var(--k-ink-mute);">{isAdminAuthor ? $t['admin.modal.reject.reasonHintAdmin'] : $t['admin.modal.reject.reasonHint']}</span>
     </div>
@@ -204,7 +205,8 @@
     ></textarea>
   </div>
 
-  <!-- ── Interne Notiz (optional) ── -->
+  <!-- ── Interne Notiz (optional) — not for an admin author: the one field above is already internal ── -->
+  {#if !isAdminAuthor}
   <div style="margin-bottom: 14px;">
     <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 5px;">
       <label for="adm-reject-notes" class="font-dmmono" style="font-size: 10.5px; letter-spacing: 0.1em; color: var(--k-ink-soft); text-transform: uppercase;">
@@ -222,6 +224,7 @@
       style="width: 100%; box-sizing: border-box; background: var(--k-paper-soft); border: {notes ? '1.5px solid var(--k-ink)' : '1px solid var(--k-rule)'}; border-radius: var(--k-radius-md); padding: 9px 12px; font-size: 13px; line-height: 1.5; color: var(--k-ink); resize: vertical;"
     ></textarea>
   </div>
+  {/if}
 
   {#if isAdminAuthor}
     <div style="background: var(--k-paper); border: 1px solid var(--k-rule); border-radius: var(--k-radius-md); padding: 10px 14px; margin-bottom: 18px; font-size: 12.5px; line-height: 1.45;">

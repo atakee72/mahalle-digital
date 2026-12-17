@@ -379,12 +379,15 @@
 
   // §05 result toast — built from `results[]` + `bansTriggered`. Shared by
   // both bulk approve and bulk reject; only non-zero parts are appended.
-  function showBulkResultToast(action: 'approve' | 'reject', results: Array<{ status: string }>, bansTriggered: number) {
-    const succeeded = results.filter((r) => r.status === 'approved' || r.status === 'rejected').length;
+  function showBulkResultToast(action: 'approve' | 'reject', results: Array<{ status: string; closedOnly?: boolean }>, bansTriggered: number) {
+    // A reject on an admin author's item only closed the report: counted apart, never as „abgelehnt".
+    const closedOnly = results.filter((r) => r.closedOnly === true).length;
+    const succeeded = results.filter((r) => r.status === 'approved' || r.status === 'rejected').length - closedOnly;
     const alreadyProcessed = results.filter((r) => r.status === 'already_processed').length;
     const failed = results.filter((r) => r.status === 'failed').length;
 
     let msg = tStr(action === 'reject' ? $t['admin.toast.bulk.rejected'] : $t['admin.toast.bulk.approved'], { n: succeeded });
+    if (closedOnly > 0) msg += ` · ${tStr($t['admin.toast.bulk.closedOnly'], { n: closedOnly })}`;
     if (alreadyProcessed > 0) msg += ` · ${tStr($t['admin.toast.bulk.alreadyProcessed'], { n: alreadyProcessed })}`;
     if (failed > 0) msg += ` · ${tStr($t['admin.toast.bulk.failed'], { n: failed })}`;
     if (bansTriggered > 0) msg += ` — ${tStr($t['admin.toast.bulk.banned'], { n: bansTriggered })}`;

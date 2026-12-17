@@ -90,8 +90,9 @@ export const POST: APIRoute = async ({ request }) => {
     }
 
     // Count results
-    const succeeded = results.filter(r => r.status === 'approved' || r.status === 'rejected').length;
     const closedOnly = results.filter(r => r.closedOnly).length;
+    // closed-only items are not „rejected": counted apart
+    const succeeded = results.filter(r => r.status === 'approved' || r.status === 'rejected').length - closedOnly;
     const failed = results.filter(r => r.status === 'failed').length;
     const notFound = flaggedContentIds.length - flaggedItems.length;
 
