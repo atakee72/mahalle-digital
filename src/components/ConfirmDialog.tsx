@@ -49,7 +49,10 @@ export default function ConfirmDialog() {
       resolveRef.current = detail.resolve;
       detailRef.current = detail;
 
-      // Update DOM imperatively to avoid re-renders
+      // Update DOM imperatively to avoid re-renders. The title and both buttons
+      // are EMPTY in the markup on purpose (2026-12-20): the closed dialog is in
+      // every page's HTML, and reading tools printed "Are you sure? Cancel Confirm"
+      // at the top of each page. All three get their text here, on every open.
       // Defaults follow the kiosk locale at open time (was English-only).
       const dict = get(kioskT);
       if (titleRef.current) {
@@ -111,7 +114,6 @@ export default function ConfirmDialog() {
             id="confirm-title"
             className="text-white font-semibold text-base"
           >
-            Are you sure?
           </h2>
         </div>
 
@@ -132,14 +134,12 @@ export default function ConfirmDialog() {
             onClick={() => dismiss(false)}
             className="px-4 py-2 rounded-lg text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 transition-colors focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-offset-2"
           >
-            Cancel
           </button>
           <button
             ref={confirmBtnRef}
             onClick={() => dismiss(true)}
             className="px-4 py-2 rounded-lg text-sm font-medium text-white bg-red-600 hover:bg-red-700 transition-colors focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2"
           >
-            Confirm
           </button>
         </div>
       </div>
