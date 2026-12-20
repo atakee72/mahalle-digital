@@ -31,6 +31,7 @@ Code: `src/lib/newsletter/*`, `src/pages/api/cron/kiez-brief.ts`, `src/pages/api
 - A failed batch is a Sentry issue and the week stays claimed — it is not retried.
 
 ## What will tonight's issue carry? (2026-12-13)
+- **Nothing is added after the send (2026-12-20):** the issue of 20 Dec went out without a blog post and without „Neu bei Mahalle", because the week's article and the week's official announcement were published after 19:00. Both sections are filled from what exists at send time; one issue per week, no re-send. What still reaches members the same evening: the blog announcement and an official announcement each ring the bell (and push). The next issue collects everything since this one. A one-off „Nachtrag" mail has no built path; the free Resend plan's daily quota is mostly used by the issue itself, so it could only go out the next day.
 
 - **The send time is `kiezBriefIssues.claimedAt`, not the workflow's start.** The job mails the admin's test copy, waits two hours, then mails the members: on 6 Dec the run was created 21:33 UTC and the issue claimed 23:33 UTC. An announcement posted between the two is in that issue. (A conclusion drawn from the run's start time was wrong on 2026-12-13.)
 - **„Neu bei Mahalle" picks official announcements by `date` inside the seven days before the send, at most three.** Pinned or not plays no part: unpinning does not take one out, pinning does not put one in.

@@ -23,7 +23,7 @@ Mahalle - A Fullstack Community Web App for Local Neighborhoods. The name means 
 ## Development Commands
 
 ```bash
-pnpm dev          # Start dev server (the owner runs his own on :3000 — never auto-spawn one)
+pnpm dev          # Start dev server (the owner runs his own on :3000 — never touch that one; see the first rule below)
 pnpm build        # Production build
 pnpm preview      # Preview production build
 pnpm type-check   # TypeScript validation
@@ -32,6 +32,7 @@ npx -y svelte-check@4               # Svelte diagnostics sweep (dev-only warning
 node scripts/smoke-auth.mjs <base>  # auth smoke: 15 fixed requests — run against the local prod build (http://127.0.0.1:4655) after touching middleware.ts or src/pages/api/auth/
 ```
 
+- **A temporary dev server of my own is allowed when I need to see a page (owner, 2026-12-20: „cant you open up one, when you need it??").** Never on :3000 (his). Start it on its own port with the alert channels off — `TELEGRAM_BOT_TOKEN= ADMIN_ALERT_EMAIL= SENTRY_DSN= pnpm exec astro dev --port 4657 --host 127.0.0.1` — and stop it by its own pid when the look is done. A draft post resolves only in dev (the production build answers 404 for it).
 - **CI (`checks.yml`)** runs on Node 24 and must follow `engines.node` in package.json. Ratchet-only error budgets: tsc ≤16, svelte-check ≤81 — lower them when errors get fixed, never raise them. `pnpm/action-setup@v5` (not v6 until pnpm 11). After a push that touches package.json or a workflow: `gh run list --workflow=checks.yml --limit 1`.
 - **Dead-code tools** (Knip, Fallow) are read-only: never installed, never `fix`. Their false positives and the KEEP list are in the reference file.
 - **Worktree hygiene (2026-11-07):** a subagent dispatched with `isolation: "worktree"` leaves `.claude/worktrees/agent-<id>` + branch `worktree-agent-<id>` after a merged run. After each merge: `git worktree list` + `git branch --merged main | grep worktree-agent`, then `git worktree remove <path>` + `git branch -d <branch>`. The hand-made `ui-polish` worktree is NOT one of these (`docs/peer-brief-ui-polish.md`).
@@ -272,7 +273,7 @@ See `src/components/blog/CLAUDE.md` — full notes load when working in that sub
 ### Global UI: Toasts & Confirm Dialogs
 Full notes (kiosk skin, action button, time fill, the ClientRouter style fix, probes): `docs/reference/toasts-and-ladybird.md`. The rules:
 - **Toasts**: `sonner` behind a `CustomEvent` bridge (`app:toast`); every call site uses the helpers in `src/utils/toast.ts` (`showToast(msg, { action: { label, onClick } })` renders a button in the toast).
-- **Confirm**: `confirmAction(message, { title, confirmLabel, variant })` returns `Promise<boolean>` (`variant: 'danger'` = red button). It replaces every `window.confirm()`, locks page scroll while open, and its default labels follow the kiosk locale.
+- **Confirm**: `confirmAction(message, { title, confirmLabel, variant })` returns `Promise<boolean>` (`variant: 'danger'` = red button). It replaces every `window.confirm()`, locks page scroll while open, and its default labels follow the kiosk locale. Its title and buttons are empty in the page HTML and filled on open (2026-12-20, `8342e1bf`) — keep them empty.
 - Both are mounted in `ToastProvider.tsx`, rendered by `KioskLayout` and `AdminLayout` ONLY: `LandingLayout` and `AuthLayout` have no toast host, a toast fired there shows nothing.
 - sonner runs `unstyled: true` with the `.kiosk-toast*` classes in `global.css`. **Never use `::before`/`::after` on a sonner toast** (sonner owns both); the time fill is a background layer.
 - **A library that injects CSS into `<head>` at import loses it on a ClientRouter navigation** — `ToastProvider.tsx` copies sonner's style into `newDocument.head` on `astro:before-swap`. Probe a toast's RECT and the host's computed `position`, never only its text.
