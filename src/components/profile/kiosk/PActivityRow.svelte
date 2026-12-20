@@ -26,7 +26,9 @@
 
   const kindLabel = $derived(
     item.kind === 'anzeige'
-      ? item.meta.price != null
+      ? item.meta.listingType === 'service'
+        ? `${$t['profile.kind.anzeige']} · ${$t['profile.kind.service']}`
+      : item.meta.price != null
         ? `${$t['profile.kind.anzeige']} · ${item.meta.price} €`
         : item.meta.listingType === 'gift'
           ? `${$t['profile.kind.anzeige']} · ${$t['profile.kind.gratis']}`

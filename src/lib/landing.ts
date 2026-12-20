@@ -314,6 +314,7 @@ async function compute(now: Date): Promise<LandingData> {
           ...PUBLIC_MOD,
           hasWarningLabel: { $ne: true },
           status: 'available',
+          listingType: { $ne: 'service' },
           $expr: { $gte: [{ $ifNull: ['$lastBumpedAt', '$createdAt'] }, freshSince] },
         },
         { projection: { title: 1, images: 1, listingType: 1, listingKind: 1, price: 1, createdAt: 1 } },

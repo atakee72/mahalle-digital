@@ -27,6 +27,7 @@
       case 'sell': return `${label} · ${hit.price ?? '–'} €`;
       case 'exchange': return `${label} · ${$t['market.filter.kind.tausch']}`;
       case 'gift': return `${label} · ${$t['market.filter.kind.verschenken']}`;
+      case 'service': return `${label} · ${$t['market.filter.kind.dienste']}`;
       case 'news': return `${label}${hit.sub ? ` · ${hit.sub}` : ''} · ${relTime(hit.date, $locale)}`;
       case 'post': return `${label}${hit.sub ? ` · ${hit.sub}` : ''} · ${relTime(hit.date, $locale)}`;
       default: return relTime(hit.date, $locale); // forum posts: chip carries the kind

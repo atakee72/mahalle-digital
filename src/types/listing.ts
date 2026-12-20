@@ -1,5 +1,6 @@
 import type { ObjectId } from 'mongodb';
 import type { MemberType } from '../lib/members/memberType';
+import type { PriceUnit } from '../lib/marketplace/kinds';
 
 // Delta format from typewriter-editor
 export interface DeltaOp {
@@ -12,7 +13,7 @@ export interface Delta {
 }
 
 // A1: 'gift' added
-export type ListingType = 'sell' | 'exchange' | 'gift';
+export type ListingType = 'sell' | 'exchange' | 'gift' | 'service';
 
 // A2: Permissive read-path type — legacy values pass through, new kiosk keys accepted
 export type ListingCategory = string;
@@ -44,11 +45,12 @@ export interface Listing {
   title: string;
   description: string | Delta; // Plain text (legacy) or Delta (rich text)
   descriptionPlainText?: string; // Plain text version for search (new listings only)
-  listingType: ListingType; // 'sell' | 'exchange' | 'gift'
+  listingType: ListingType; // 'sell' | 'exchange' | 'gift' | 'service'
   exchangeFor?: string; // What the seller wants in return (exchange only)
   category: ListingCategory; // Permissive: legacy values pass through
   condition?: ListingCondition | null;
   price: number;
+  priceUnit?: PriceUnit | null; // services only
   originalPrice?: number | null;
   images: string[];
   sellerId: ObjectId | string;

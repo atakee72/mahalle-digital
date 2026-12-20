@@ -11,13 +11,7 @@
   import type { ListingType } from '../../../../types/listing';
   import ListingCard from '../browse/ListingCard.svelte';
 
-  type RailKind = 'verkaufen' | 'tausch' | 'verschenken';
-
-  const RAIL_TO_API: Record<RailKind, ListingType> = {
-    verkaufen: 'sell',
-    tausch: 'exchange',
-    verschenken: 'gift',
-  };
+  import { RAIL_TO_API, type RailKind } from '../../../../lib/marketplace/kinds';
 
   let {
     formState,

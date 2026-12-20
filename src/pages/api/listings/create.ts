@@ -8,6 +8,7 @@ import { ListingCreateSchema } from '../../../schemas/listing.schema';
 import { parseRequestBody } from '../../../schemas/validation.utils';
 import { moderatePost, checkSpamWithGPT, checkImagesWithGPT, createFlaggedContentRecord, mergeModerationResults } from '../../../lib/moderation';
 import { requireMemberSession } from '../../../lib/auth';
+import { listingSpamContext, isService } from '../../../lib/marketplace/kinds';
 import { alertContentNew, alertModerationFlagged } from '../../../lib/adminAlerts';
 
 export const POST: APIRoute = async ({ request }) => {
@@ -31,14 +32,21 @@ export const POST: APIRoute = async ({ request }) => {
       return validation.response;
     }
 
-    const { title, description, descriptionPlainText, listingType, exchangeFor, category, condition, price, originalPrice, images, delivery, specs } = validation.data;
+    const { title, description, descriptionPlainText, listingType, exchangeFor, category, condition, price, priceUnit, originalPrice, delivery, specs } = validation.data;
+    const images = validation.data.images ?? [];
+    const service = isService(listingType);
 
     // Force price=0 for exchange and gift listings. For 'sell' the schema's
     // superRefine guarantees a price, but it's typed optional now — `?? 0` is a
     // never-hit fallback that satisfies the type (a sell without price is
     // rejected upstream).
-    const finalPrice = (listingType === 'exchange' || listingType === 'gift') ? 0 : (price ?? 0);
-    const finalOriginalPrice = (listingType === 'exchange' || listingType === 'gift') ? undefined : (originalPrice || undefined);
+    // A service: 'absprache' stores 0 whatever was sent, else the number sent.
+    const finalPrice = (listingType === 'exchange' || listingType === 'gift')
+      ? 0
+      : service
+        ? (priceUnit === 'absprache' ? 0 : (price ?? 0))
+        : (price ?? 0);
+    const finalOriginalPrice = (listingType === 'exchange' || listingType === 'gift' || service) ? undefined : (originalPrice || undefined);
 
     // Admins are exempt from AI moderation (their content is auto-approved —
     // they run the review queue). Skips the OpenAI calls entirely.
@@ -52,7 +60,7 @@ export const POST: APIRoute = async ({ request }) => {
       const contentText = listingModerationText(title, description, descriptionPlainText);
       const [moderationResult, spamResult, imageResult] = await Promise.all([
         moderatePost(contentText, images),
-        checkSpamWithGPT(contentText, 'neighborhood marketplace listing'),
+        checkSpamWithGPT(contentText, listingSpamContext(listingType)),
         checkImagesWithGPT(images)
       ]);
 
@@ -67,14 +75,15 @@ export const POST: APIRoute = async ({ request }) => {
       description,
       descriptionPlainText, // Plain text version for search
       listingType: listingType || 'sell',
-      exchangeFor: listingType === 'exchange' ? (exchangeFor || undefined) : undefined,
+      exchangeFor: !service && listingType === 'exchange' ? (exchangeFor || undefined) : undefined,
       category,
-      condition,
+      condition: service ? undefined : condition,
       price: finalPrice,
+      ...(service ? { priceUnit } : {}),
       originalPrice: finalOriginalPrice,
       images,
-      delivery,
-      specs: specs ?? undefined,
+      delivery: service ? undefined : delivery,
+      specs: service ? undefined : (specs ?? undefined),
       sellerId: userId,
       status: 'available',
       moderationStatus,

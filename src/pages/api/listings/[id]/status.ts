@@ -69,7 +69,8 @@ export const POST: APIRoute = async ({ params, request }) => {
   const current = listing.status as string;
   const target = parsed.data.status;
 
-  if (!VALID_TRANSITIONS[current]?.includes(target)) {
+  // A service is only ever available or ended (sold) — never reserved.
+  if ((listing.listingType === 'service' && target === 'reserved') || !VALID_TRANSITIONS[current]?.includes(target)) {
     return new Response(
       JSON.stringify({ error: 'invalid_transition' }),
       { status: 400 },

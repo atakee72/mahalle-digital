@@ -221,6 +221,13 @@ body {
   --cat-sport:       #5a8a9a;  /* NEW (cool teal-grey)    · Sport               */
   --cat-sonstiges:   #7a7264;  /* maps to --kiosk-inkMute · Sonstiges (fallback)*/
 
+  /* Service categories (5) */
+  --cat-nachhilfe:        #4f6d8f;
+  --cat-reparatur:        #8a5a2b;
+  --cat-haushalt:         #7d8f3f;
+  --cat-betreuung:        #b0567a;
+  --cat-sonstige-dienste: #7a7264;
+
   /* Text-on-color foreground tokens */
   --cat-moebel-fg:      var(--k-paper);
   --cat-garten-fg:      var(--k-paper);
@@ -235,6 +242,11 @@ body {
   --cat-handgemacht-fg: var(--k-ink);     /* light khaki → dark fg */
   --cat-sport-fg:       var(--k-paper);
   --cat-sonstiges-fg:   var(--k-paper);
+  --cat-nachhilfe-fg:        var(--k-paper);
+  --cat-reparatur-fg:        var(--k-paper);
+  --cat-haushalt-fg:         var(--k-paper);
+  --cat-betreuung-fg:        var(--k-paper);
+  --cat-sonstige-dienste-fg: var(--k-paper);
 
   /* ─── 10 straps ──────────────────────────────────────────── */
   --strap-gratis-bg:        #6b8a4a; /* moss   — Verschenken kind */

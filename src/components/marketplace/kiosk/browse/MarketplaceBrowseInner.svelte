@@ -5,7 +5,7 @@
   // MarketFilterRail + optional ListingLead + ListingCard grid + pagination.
   //
   // URL shape:
-  //   ?kind=verkaufen|tausch|verschenken   (DE display keys from the filter rail)
+  //   ?kind=verkaufen|tausch|verschenken|dienste   (DE display keys from the filter rail)
   //   ?cat=moebel|kleidung|…
   //   ?q=search+text
   //   ?view=mine|saved
@@ -18,6 +18,12 @@
   import { t } from '../../../../lib/kiosk-i18n';
   import { fetchListingsClient, type ListingsQueryFilters } from '../../../../hooks/api/useListingsQuery';
   import type { Listing, ListingStats } from '../../../../types/listing';
+  import {
+    RAIL_TO_API as SHARED_RAIL_TO_API,
+    API_TO_RAIL as SHARED_API_TO_RAIL,
+    type RailKind,
+    type ListingTypeKey,
+  } from '../../../../lib/marketplace/kinds';
   import { showToast, showSuccess, showError, confirmAction } from '../../../../utils/toast';
 
   import MarketTitleBlock from './MarketTitleBlock.svelte';
@@ -40,21 +46,9 @@
 
   // ── Kind key translation ─────────────────────────────────────────────
   // The filter rail speaks German display keys; the data layer speaks API keys.
-  type RailKind = 'all' | 'verkaufen' | 'tausch' | 'verschenken';
-  type ApiKind = 'all' | 'sell' | 'exchange' | 'gift';
-
-  const RAIL_TO_API: Record<RailKind, ApiKind> = {
-    all: 'all',
-    verkaufen: 'sell',
-    tausch: 'exchange',
-    verschenken: 'gift',
-  };
-  const API_TO_RAIL: Record<ApiKind, RailKind> = {
-    all: 'all',
-    sell: 'verkaufen',
-    exchange: 'tausch',
-    gift: 'verschenken',
-  };
+  type ApiKind = 'all' | ListingTypeKey;
+  const RAIL_TO_API: Record<'all' | RailKind, ApiKind> = { all: 'all', ...SHARED_RAIL_TO_API };
+  const API_TO_RAIL: Record<ApiKind, 'all' | RailKind> = { all: 'all', ...SHARED_API_TO_RAIL };
 
   // ── State ────────────────────────────────────────────────────────────
   let filters = $state<ListingsQueryFilters>({

@@ -9,6 +9,7 @@ import { parseRequestBody, isValidObjectId } from '../../../../schemas/validatio
 import { moderatePost, checkSpamWithGPT, checkImagesWithGPT, createFlaggedContentRecord, mergeModerationResults } from '../../../../lib/moderation';
 import { canMutateListing } from '../../../../lib/listingActions';
 import { requireMemberSession } from '../../../../lib/auth';
+import { checkListingShape, shapeIssueField, listingSpamContext, isService } from '../../../../lib/marketplace/kinds';
 import { alertModerationFlagged } from '../../../../lib/adminAlerts';
 import { resubmitOutcome, listingChanged } from '../../../../lib/moderation/resubmitRule';
 import { resolveRejectedRows, insertResubmissionRow, readStatusFilter, EDIT_CONFLICT_BODY, closeStalePendingRows } from '../../../../lib/moderation/resubmitStore';
@@ -82,6 +83,34 @@ export const PUT: APIRoute = async ({ request, params }) => {
       updateData.originalPrice = undefined;
     } else if (updateData.listingType === 'sell') {
       updateData.exchangeFor = undefined;
+    }
+
+    // A listing never crosses between item and service.
+    if (updateData.listingType !== undefined && isService(updateData.listingType) !== isService(existingListing.listingType)) {
+      return new Response(JSON.stringify({ error: 'kind_change_not_allowed' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+
+    // A service priced "nach Absprache" stores 0 whatever was sent.
+    const mergedUnit = updateData.priceUnit !== undefined ? updateData.priceUnit : existingListing.priceUnit;
+    if (isService(existingListing.listingType) && mergedUnit === 'absprache') {
+      updateData.price = 0;
+    }
+
+    // The merged listing must still be a complete, publishable one (one shared rule).
+    const merged = { ...existingListing, ...updateData } as Record<string, any>;
+    const shapeIssues = checkListingShape(merged);
+    if (shapeIssues.length > 0) {
+      return new Response(JSON.stringify({
+        error: 'Validation failed',
+        details: Object.fromEntries(shapeIssues.map((c) => [shapeIssueField(c), c])),
+        issues: shapeIssues.map((c) => ({ field: shapeIssueField(c), message: c, code: 'custom' }))
+      }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' }
+      });
     }
 
     // A REJECTED listing (2026-12-17, src/lib/moderation/resubmitRule.ts): the member's edit always
@@ -166,7 +195,7 @@ export const PUT: APIRoute = async ({ request, params }) => {
         // Run all moderation checks in parallel: text safety, spam check, and image safety
         const [moderationResult, spamResult, imageResult] = await Promise.all([
           moderatePost(contentText, images),
-          checkSpamWithGPT(contentText, 'neighborhood marketplace listing'),
+          checkSpamWithGPT(contentText, listingSpamContext(merged.listingType)),
           checkImagesWithGPT(images)
         ]);
 

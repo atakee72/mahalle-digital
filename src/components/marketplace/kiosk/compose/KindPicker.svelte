@@ -4,7 +4,8 @@
   // The orchestrator (compose page) translates to API enum (sell/exchange/gift).
   import { t } from '../../../../lib/kiosk-i18n';
 
-  type Kind = 'verkaufen' | 'tausch' | 'verschenken';
+  import type { RailKind } from '../../../../lib/marketplace/kinds';
+  type Kind = RailKind;
 
   let {
     value,

@@ -24,7 +24,7 @@ export const SECTION_ACCENT: Record<SearchSection, string> = {
 export const SEARCH_PER_SECTION = 20; // per non-forum section; the forum keeps 30 posts + 20 comments
 export const MODAL_PER_SECTION = 3;   // live hits per section in the masthead modal
 
-export type HitKind = PostKind | 'comment' | 'event' | 'sell' | 'exchange' | 'gift' | 'news' | 'post';
+export type HitKind = PostKind | 'comment' | 'event' | 'sell' | 'exchange' | 'gift' | 'service' | 'news' | 'post';
 
 export interface SiteHit {
   section: SearchSection;

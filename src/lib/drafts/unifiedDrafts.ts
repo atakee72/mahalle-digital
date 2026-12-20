@@ -16,7 +16,7 @@ export type UnifiedDraft = {
 };
 
 const POST_KIND_KEY = { discussion: 'chip.discussion', announcement: 'chip.announcement', recommendation: 'chip.recommendation' } as const;
-const LISTING_KIND_KEY: Record<string, string> = { sell: 'market.filter.kind.verkaufen', exchange: 'market.filter.kind.tausch', gift: 'market.filter.kind.verschenken' };
+const LISTING_KIND_KEY: Record<string, string> = { sell: 'market.filter.kind.verkaufen', exchange: 'market.filter.kind.tausch', gift: 'market.filter.kind.verschenken', service: 'market.filter.kind.dienste' };
 
 export function fromPostDraft(d: PostDraftDTO): UnifiedDraft {
   return {

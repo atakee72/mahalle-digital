@@ -6,6 +6,7 @@ import { resolveCategory } from '../../lib/marketplaceResolvers';
 import MarketDetailInner from '../../components/marketplace/kiosk/detail/MarketDetailInner.svelte';
 import ListingUnavailable from '../../components/marketplace/kiosk/states/ListingUnavailable.astro';
 import { linkifySegments, displayUrl } from '../../lib/linkify';
+import { servicePriceLabel } from '../../lib/marketplace/kinds';
 
 Astro.response.headers.set('Cache-Control', 'no-store, must-revalidate');
 
@@ -47,8 +48,17 @@ const bodyText = listing
   : '';
 
 // Price line for SSR meta
+const servicePrice = listing && listing.listingType === 'service' ? servicePriceLabel(listing) : null;
 const priceText = listing
-  ? listing.listingType === 'sell'
+  ? servicePrice
+    ? servicePrice.kind === 'absprache'
+      ? 'nach Absprache'
+      : servicePrice.kind === 'kostenlos'
+      ? 'kostenlos'
+      : servicePrice.kind === 'stunde'
+      ? `${servicePrice.amount} € / Std.`
+      : `${servicePrice.amount} € pauschal`
+    : listing.listingType === 'sell'
     ? `${listing.price} €${listing.originalPrice && listing.originalPrice > listing.price ? ' VB' : ''}`
     : listing.listingType === 'exchange'
     ? 'Tauschvorschlag'

@@ -20,6 +20,7 @@ test('a draft listing becomes a row — ObjectId-like id, Date, missing fields',
     resumeHref: '/marketplace/create?draft=64f0000000000000000000aa', deleteUrl: '/api/listings/delete/64f0000000000000000000aa'
   });
   assert.equal(fromListingDraft({ _id: 'a'.repeat(24), listingType: 'exchange', images: ['https://res.cloudinary.com/x/l.jpg'], createdAt: '2026-09-01T00:00:00.000Z' }).kindKey, 'market.filter.kind.tausch');
+  assert.equal(fromListingDraft({ _id: 'a'.repeat(24), listingType: 'service', createdAt: '2026-09-01T00:00:00.000Z' }).kindKey, 'market.filter.kind.dienste');
   assert.equal(fromListingDraft({ _id: 'a'.repeat(24), createdAt: '2026-09-01T00:00:00.000Z' }).kindKey, 'market.filter.kind.verkaufen'); // default type = sell
   assert.equal(fromListingDraft({ _id: 'a'.repeat(24), createdAt: '2026-09-01T00:00:00.000Z' }).updatedAt, '2026-09-01T00:00:00.000Z'); // falls back to createdAt
 });

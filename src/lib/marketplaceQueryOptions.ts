@@ -16,6 +16,7 @@ export const LISTINGS_QUERY_OPTIONS = {
     'listingType',
     'condition',
     'price',
+    'priceUnit',
     'originalPrice',
     'delivery',
     'specs',

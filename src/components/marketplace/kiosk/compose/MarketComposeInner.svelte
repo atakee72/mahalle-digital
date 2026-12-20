@@ -13,6 +13,7 @@
   import { showToast, showSuccess, showError } from '../../../../utils/toast';
   import type { Listing, ListingType, ListingDelivery, ListingCondition } from '../../../../types/listing';
 
+  import { RAIL_TO_API, API_TO_RAIL, type RailKind } from '../../../../lib/marketplace/kinds';
   import KindPicker from './KindPicker.svelte';
   import ImageSlots from './ImageSlots.svelte';
   import DeliveryRadios from './DeliveryRadios.svelte';
@@ -21,13 +22,6 @@
   import MarketComposeStickyPublish from './MarketComposeStickyPublish.svelte';
   import CategoryChip from '../primitives/CategoryChip.svelte';
 
-  type RailKind = 'verkaufen' | 'tausch' | 'verschenken';
-
-  const RAIL_TO_API: Record<RailKind, ListingType> = {
-    verkaufen: 'sell',
-    tausch: 'exchange',
-    verschenken: 'gift',
-  };
 
   // ── Props ────────────────────────────────────────────────────────────
   let { mode, initialListing, currentUserId }: {
@@ -47,11 +41,6 @@
   ];
 
   // ── API kind → rail kind ─────────────────────────────────────────────
-  const API_TO_RAIL: Record<ListingType, RailKind> = {
-    sell: 'verkaufen',
-    exchange: 'tausch',
-    gift: 'verschenken',
-  };
 
   // ── Form state ───────────────────────────────────────────────────────
   // svelte-ignore state_referenced_locally

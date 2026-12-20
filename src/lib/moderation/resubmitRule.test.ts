@@ -69,6 +69,7 @@ test('listingChanged', () => {
   assert.equal(listingChanged(a, { ...a }), false);
   assert.equal(listingChanged(a, { ...a, price: 12 }), true);
   assert.equal(listingChanged(a, { ...a, images: ['u1', 'u2'] }), true);
+  assert.equal(listingChanged(a, { ...a, priceUnit: 'stunde' }), true);
 });
 
 test('helpers: images accept strings and objects, null dates are equal', () => {

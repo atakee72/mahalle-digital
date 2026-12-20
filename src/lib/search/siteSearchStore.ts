@@ -53,7 +53,7 @@ async function searchListings(db: Db, q: string, userId?: string): Promise<SiteH
     .limit(SEARCH_PER_SECTION)
     .toArray();
   return docs.map((d) => {
-    const kind = d.listingType === 'exchange' || d.listingType === 'gift' ? d.listingType : 'sell';
+    const kind = d.listingType === 'exchange' || d.listingType === 'gift' || d.listingType === 'service' ? d.listingType : 'sell';
     return {
       section: 'marketplace', kind, id: String(d._id), href: `/marketplace/${String(d._id)}`,
       title: str(d.title), excerpt: excerptAround(d.descriptionPlainText, q), // old listings without the plain copy: '' (title still matches)

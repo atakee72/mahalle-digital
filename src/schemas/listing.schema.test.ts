@@ -45,3 +45,47 @@ test('create needs a description, update and draft do not', () => {
   assert.equal(ListingUpdateSchema.safeParse(update).success, true);
   assert.equal(ListingDraftSchema.safeParse(draft).success, true);
 });
+
+// ── Service listings ────────────────────────────────────────────────────
+const service = {
+  title: 'Mathe-Nachhilfe für die Schule',
+  description: text,
+  descriptionPlainText: text,
+  listingType: 'service',
+  category: 'nachhilfe',
+  priceUnit: 'stunde',
+  price: 20,
+  images: [],
+};
+const ok = (v: unknown) => ListingCreateSchema.safeParse(v).success;
+
+test('service: complete service with zero photos and no delivery passes', () => {
+  assert.equal(ok(service), true);
+});
+test('service: an item category is refused', () => {
+  assert.equal(ok({ ...service, category: 'moebel' }), false);
+});
+test('item: a service category is refused', () => {
+  assert.equal(ok({ ...create, category: 'nachhilfe' }), false);
+});
+test('item: no photo is refused', () => {
+  assert.equal(ok({ ...create, images: [] }), false);
+});
+test('item: no delivery is refused', () => {
+  const { delivery: _d, ...rest } = create;
+  assert.equal(ok(rest), false);
+});
+test('service: condition is refused', () => {
+  assert.equal(ok({ ...service, condition: 'good' }), false);
+});
+test('service: absprache without a price passes', () => {
+  const { price: _p, ...rest } = service;
+  assert.equal(ok({ ...rest, priceUnit: 'absprache' }), true);
+});
+test('service: stunde without a price fails', () => {
+  const { price: _p, ...rest } = service;
+  assert.equal(ok(rest), false);
+});
+test('item: a priceUnit is refused', () => {
+  assert.equal(ok({ ...create, priceUnit: 'stunde' }), false);
+});

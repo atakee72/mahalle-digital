@@ -1,7 +1,18 @@
 import { z } from 'zod';
+import {
+  LISTING_TYPES,
+  ITEM_CATEGORY_KEYS,
+  SERVICE_CATEGORY_KEYS,
+  ALL_CATEGORY_KEYS,
+  PRICE_UNITS,
+  checkListingShape,
+  shapeIssueField,
+} from '../lib/marketplace/kinds';
 
 // A1: add 'gift' listing type
-const ListingTypeSchema = z.enum(['sell', 'exchange', 'gift']);
+const ListingTypeSchema = z.enum(LISTING_TYPES);
+
+const PriceUnitSchema = z.enum(PRICE_UNITS);
 
 // A2: New write-path category enum (9 German keys)
 // Legacy keys documented below for archaeology — NOT validated, DB accepts on read (passthrough).
@@ -10,21 +21,10 @@ const ListingTypeSchema = z.enum(['sell', 'exchange', 'gift']);
 // Taxonomy expanded 9 → 13 keys: added 'garten' (split from werkzeug's "& Garten"), 'spielzeug'
 // (split from kind/Kinder), 'handgemacht' (was sonstiges-bound), 'sport' (was sonstiges-bound).
 // 'kind' renamed → 'kinder'.
-export const KioskCategorySchema = z.enum([
-  'moebel',
-  'garten',
-  'werkzeug',
-  'kleidung',
-  'medien',
-  'elektronik',
-  'fahrrad',
-  'pflanze',
-  'kinder',
-  'spielzeug',
-  'handgemacht',
-  'sport',
-  'sonstiges',
-]);
+export const KioskCategorySchema = z.enum(ITEM_CATEGORY_KEYS);
+export const ServiceCategorySchema = z.enum(SERVICE_CATEGORY_KEYS);
+// Which key fits which kind is checked by checkListingShape(), not here.
+export const AnyCategorySchema = z.enum(ALL_CATEGORY_KEYS);
 
 // i3: Condition — English keys, 5 values, unchanged
 const ListingConditionSchema = z.enum([
@@ -71,7 +71,7 @@ export const ListingCreateSchema = z.object({
     .trim(),
   listingType: ListingTypeSchema.optional().default('sell'),
   exchangeFor: z.string().max(150, 'Exchange request must be less than 150 characters').optional(),
-  category: KioskCategorySchema,
+  category: AnyCategorySchema,
   // A4 + Task 4.1 OptionalDetails — condition lives in the "Details (optional)"
   // section of compose. Keep it top-level (not nested under specs) but optional.
   condition: ListingConditionSchema.optional(),
@@ -85,6 +85,7 @@ export const ListingCreateSchema = z.object({
     .min(0)
     .max(100000, 'Price must be less than 100,000')
     .optional(),
+  priceUnit: PriceUnitSchema.optional(),
   originalPrice: z
     .number()
     .min(0)
@@ -93,31 +94,29 @@ export const ListingCreateSchema = z.object({
     .nullable(),
   images: z
     .array(z.string().url('Each image must be a valid URL'))
-    .min(1, 'At least one image is required')
-    .max(5, 'Maximum 5 images allowed'),
-  delivery: DeliverySchema,
+    .max(5, 'Maximum 5 images allowed')
+    .default([]),
+  delivery: DeliverySchema.optional(),
   specs: SpecsSchema,
 }).superRefine((data, ctx) => {
-  if (data.listingType === 'sell' && (!data.price || data.price < 0.01)) {
-    ctx.addIssue({
-      code: 'custom',
-      message: 'Price must be greater than 0 for sell listings',
-      path: ['price'],
-    });
-  }
-  if (data.listingType === 'gift' && data.price && data.price > 0) {
-    ctx.addIssue({
-      code: 'custom',
-      message: 'gift listings cannot have a price',
-      path: ['price'],
-    });
-  }
-  if (data.listingType === 'exchange' && data.price && data.price > 0) {
-    ctx.addIssue({
-      code: 'custom',
-      message: 'exchange listings cannot have a price; create separate sell + exchange listings if you want both',
-      path: ['price'],
-    });
+  // ONE shape rule shared with the draft-publish and edit routes.
+  for (const code of checkListingShape(data)) {
+    const path = shapeIssueField(code);
+    let message = code;
+    switch (code) {
+      case 'images_required':
+        message = 'At least one image is required';
+        break;
+      case 'price_required':
+        message = data.listingType === 'sell' ? 'Price must be greater than 0 for sell listings' : code;
+        break;
+      case 'price_not_allowed':
+        message = data.listingType === 'gift'
+          ? 'gift listings cannot have a price'
+          : 'exchange listings cannot have a price; create separate sell + exchange listings if you want both';
+        break;
+    }
+    ctx.addIssue({ code: 'custom', message, path: [path] });
   }
 });
 
@@ -138,22 +137,23 @@ export const ListingUpdateSchema = z.object({
     .optional(),
   listingType: ListingTypeSchema.optional(),
   exchangeFor: z.string().max(150).optional().nullable(),
-  category: KioskCategorySchema.optional(),
+  category: AnyCategorySchema.optional(),
   condition: ListingConditionSchema.optional(),
   price: z
     .number()
     .min(0)
     .max(100000, 'Price must be less than 100,000')
     .optional(),
+  priceUnit: PriceUnitSchema.optional().nullable(),
   originalPrice: z
     .number()
     .min(0)
     .max(100000)
     .optional()
     .nullable(),
+  // The route checks the merged shape (checkListingShape), so no minimum here.
   images: z
     .array(z.string().url('Each image must be a valid URL'))
-    .min(1, 'At least one image is required')
     .max(5, 'Maximum 5 images allowed')
     .optional(),
   status: ListingStatusSchema.optional(),
@@ -208,13 +208,14 @@ export const ListingDraftSchema = z.object({
     .optional(),
   listingType: ListingTypeSchema.optional().default('sell'),
   exchangeFor: z.string().max(150).optional(),
-  category: KioskCategorySchema.optional(),
+  category: AnyCategorySchema.optional(),
   condition: ListingConditionSchema.optional(),
   price: z
     .number()
     .min(0)
     .max(100000)
     .optional(),
+  priceUnit: PriceUnitSchema.optional(),
   originalPrice: z
     .number()
     .min(0)

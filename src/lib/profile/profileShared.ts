@@ -132,7 +132,7 @@ export interface ActivityItem {
   by: string | null;               // author display name (gespeichert view) or source name (kurier)
   href: string | null;             // detail link ('/topics/{id}', '/marketplace/{id}', '/calendar', '/newsboard/{id}')
   meta: { likes?: number; comments?: number; price?: number | null;
-          listingType?: 'sell' | 'exchange' | 'gift'; eventDate?: string; going?: number };
+          listingType?: 'sell' | 'exchange' | 'gift' | 'service'; eventDate?: string; going?: number };
 }
 export interface ActivityPage { items: ActivityItem[]; nextBefore: string | null; }
 export const ACTIVITY_PAGE_SIZE = 20;

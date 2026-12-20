@@ -14,7 +14,8 @@
   import { scrollFade } from '../../../../lib/scrollFade';
   import CategoryChip from '../primitives/CategoryChip.svelte';
 
-  type KindKey = 'all' | 'verkaufen' | 'tausch' | 'verschenken';
+  import type { RailKind } from '../../../../lib/marketplace/kinds';
+  type KindKey = 'all' | RailKind;
   type CatKey =
     | 'moebel'
     | 'garten'

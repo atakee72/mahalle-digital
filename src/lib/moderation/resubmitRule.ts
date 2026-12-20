@@ -102,7 +102,7 @@ export function listingChanged(
   prev: Record<string, unknown>,
   next: Record<string, unknown>
 ): boolean {
-  const textKeys = ['title', 'description', 'descriptionPlainText', 'listingType', 'exchangeFor', 'category', 'condition'];
+  const textKeys = ['title', 'description', 'descriptionPlainText', 'listingType', 'exchangeFor', 'category', 'condition', 'priceUnit'];
   if (textKeys.some((k) => !sameText(prev[k], next[k]))) return true;
   if (Number(prev.price ?? 0) !== Number(next.price ?? 0)) return true;
   return !sameImages(prev.images, next.images);

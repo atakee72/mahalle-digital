@@ -128,6 +128,7 @@ test('issue data: public posts of the week with author names, next week\'s event
   assert.deepEqual(events.visibility, { $ne: 'private' });
   const listings = calls.find((c) => c.collection === 'listings')!.filter;
   assert.deepEqual(listings.status, { $in: ['available', 'reserved'] });
+  assert.deepEqual(listings.listingType, { $ne: 'service' }); // services never reach the brief
   const users = calls.find((c) => c.collection === 'users')!.filter;
   assert.equal(users._id.$in.length, 1); // the unreadable author id is not looked up
 });

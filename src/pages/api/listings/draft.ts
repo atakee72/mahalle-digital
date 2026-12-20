@@ -20,7 +20,7 @@ export const POST: APIRoute = async ({ request }) => {
       return validation.response;
     }
 
-    const { draftId, title, description, descriptionPlainText, listingType, exchangeFor, category, condition, price, originalPrice, images, delivery, specs } = validation.data;
+    const { draftId, title, description, descriptionPlainText, listingType, exchangeFor, category, condition, price, priceUnit, originalPrice, images, delivery, specs } = validation.data;
 
     const db = await connectDB();
     const listingsCollection = db.collection<Listing>('listings');
@@ -62,6 +62,7 @@ export const POST: APIRoute = async ({ request }) => {
             ...(category && { category }),
             ...(condition && { condition }),
             ...(price !== undefined && { price }),
+            ...(priceUnit !== undefined && { priceUnit }),
             ...(originalPrice !== undefined && { originalPrice }),
             images: images || [],
             ...(delivery !== undefined && { delivery }),
@@ -87,6 +88,7 @@ export const POST: APIRoute = async ({ request }) => {
       category: category || ('' as any),
       condition: condition || ('' as any),
       price: price || 0,
+      ...(priceUnit !== undefined ? { priceUnit } : {}),
       originalPrice: originalPrice || undefined,
       images: images || [],
       delivery: delivery ?? undefined,

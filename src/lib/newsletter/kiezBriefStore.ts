@@ -147,7 +147,7 @@ export async function loadIssueData(db: Db, week: string, nowMs: number, blog: B
         { projection: { title: 1, startDate: 1, allDay: 1, location: 1 } })
       .toArray(),
     db.collection('listings')
-      .find({ ...PUBLIC, createdAt: { $gt: new Date(w.fromMs), $lte: new Date(w.toMs) }, status: { $in: ['available', 'reserved'] } },
+      .find({ ...PUBLIC, createdAt: { $gt: new Date(w.fromMs), $lte: new Date(w.toMs) }, status: { $in: ['available', 'reserved'] }, listingType: { $ne: 'service' } },
         { projection: { title: 1, listingType: 1, price: 1, createdAt: 1, images: 1 } })
       .toArray(),
     opts.air === false ? null : getAirHistory(db, new Date(nowMs)).catch(() => null),

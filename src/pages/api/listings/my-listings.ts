@@ -34,9 +34,10 @@ export const GET: APIRoute = async ({ request }) => {
     const stats: ListingStats = {
       totalListings: published.length,
       activeListings: published.filter(l => l.status === 'available').length,
-      soldItems: published.filter(l => l.status === 'sold').length,
+      // items only: an ended service is not a sale
+      soldItems: published.filter(l => l.status === 'sold' && l.listingType !== 'service').length,
       totalEarnings: published
-        .filter(l => l.status === 'sold')
+        .filter(l => l.status === 'sold' && l.listingType !== 'service')
         .reduce((sum, l) => sum + l.price, 0),
       // Stale = live (available/reserved) but past the 21d freshness clock,
       // so hidden from the public feed until the owner bumps. Drafts/sold excluded.

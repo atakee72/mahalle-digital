@@ -8,6 +8,7 @@ import type { FlaggedContent } from '../../../../../types';
 import { isValidObjectId } from '../../../../../schemas/validation.utils';
 import { moderatePost, checkSpamWithGPT, checkImagesWithGPT, createFlaggedContentRecord, mergeModerationResults } from '../../../../../lib/moderation';
 import { requireMemberSession } from '../../../../../lib/auth';
+import { checkListingShape, listingSpamContext, isService } from '../../../../../lib/marketplace/kinds';
 import { alertContentNew, alertModerationFlagged } from '../../../../../lib/adminAlerts';
 
 export const POST: APIRoute = async ({ request, params }) => {
@@ -54,16 +55,22 @@ export const POST: APIRoute = async ({ request, params }) => {
     }
 
     // Validate draft has all required fields for publishing
-    const needsPrice = draft.listingType !== 'exchange' && draft.listingType !== 'gift';
-    const priceInvalid = needsPrice && (!draft.price || draft.price <= 0);
-    if (!draft.title || !draft.descriptionPlainText || !draft.category || !draft.images?.length || !draft.delivery || priceInvalid) {
-      const missing = [];
+    const shapeIssues = checkListingShape(draft);
+    if (!draft.title || !draft.descriptionPlainText || shapeIssues.length > 0) {
+      const WORDS: Record<string, string> = {
+        images_required: 'at least one image',
+        delivery_required: 'delivery method',
+        price_required: 'price',
+      };
+      const missing: string[] = [];
       if (!draft.title) missing.push('title');
       if (!draft.descriptionPlainText) missing.push('description');
       if (!draft.category) missing.push('category');
-      if (!draft.images?.length) missing.push('at least one image');
-      if (!draft.delivery) missing.push('delivery method');
-      if (priceInvalid) missing.push('price');
+      for (const code of shapeIssues) {
+        if (code === 'category_kind_mismatch' && !draft.category) continue;
+        const word = WORDS[code] ?? code;
+        if (!missing.includes(word)) missing.push(word);
+      }
 
       return new Response(JSON.stringify({
         error: 'Draft is incomplete',
@@ -91,7 +98,7 @@ export const POST: APIRoute = async ({ request, params }) => {
       const contentText = listingModerationText(draft.title, draft.description, draft.descriptionPlainText);
       const [moderationResult, spamResult, imageResult] = await Promise.all([
         moderatePost(contentText, draft.images),
-        checkSpamWithGPT(contentText, 'neighborhood marketplace listing'),
+        checkSpamWithGPT(contentText, listingSpamContext(draft.listingType)),
         checkImagesWithGPT(draft.images)
       ]);
 
@@ -106,6 +113,7 @@ export const POST: APIRoute = async ({ request, params }) => {
         $set: {
           status: 'available',
           moderationStatus,
+          ...(isService(draft.listingType) && draft.priceUnit === 'absprache' ? { price: 0 } : {}),
           // The listing becomes public NOW: the 21-day freshness clock and „new since
           // your last visit" both read createdAt — a draft kept for weeks must not
           // arrive already stale.

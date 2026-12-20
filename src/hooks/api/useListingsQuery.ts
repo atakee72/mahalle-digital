@@ -13,7 +13,7 @@ import type { Listing } from '../../types/listing';
 
 export interface ListingsQueryFilters {
   /** 'sell' | 'exchange' | 'gift' — omit or 'all' to show everything */
-  kind?: 'sell' | 'exchange' | 'gift' | 'all';
+  kind?: 'sell' | 'exchange' | 'gift' | 'service' | 'all';
   /** category slug — omit or 'all' to show all categories */
   category?: string | 'all';
   /** full-text search across title + descriptionPlainText */
