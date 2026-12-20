@@ -5,6 +5,7 @@ import type { Listing } from '../../../types/listing';
 import { ListingDraftSchema } from '../../../schemas/listing.schema';
 import { parseRequestBody } from '../../../schemas/validation.utils';
 import { requireMemberSession } from '../../../lib/auth';
+import { normaliseForKind } from '../../../lib/marketplace/kinds';
 
 export const POST: APIRoute = async ({ request }) => {
   try {
@@ -50,25 +51,35 @@ export const POST: APIRoute = async ({ request }) => {
         });
       }
 
+      const setFields: Record<string, unknown> = {
+        title,
+        ...(description && { description }),
+        ...(descriptionPlainText && { descriptionPlainText }),
+        listingType: listingType || 'sell',
+        ...(exchangeFor && { exchangeFor }),
+        ...(category && { category }),
+        ...(condition && { condition }),
+        ...(price !== undefined && { price }),
+        ...(priceUnit !== undefined && { priceUnit }),
+        ...(originalPrice !== undefined && { originalPrice }),
+        images: images || [],
+        ...(delivery !== undefined && { delivery }),
+        ...(specs !== undefined && { specs }),
+        updatedAt: new Date()
+      };
+
+      // A draft that changed its kind must not keep the fields of the old kind.
+      const normalised = normaliseForKind({ ...existing, ...setFields });
+      for (const key of normalised.unset) delete setFields[key];
+      Object.assign(setFields, normalised.set);
+
       await listingsCollection.updateOne(
         { _id: new ObjectId(draftId) },
         {
-          $set: {
-            title,
-            ...(description && { description }),
-            ...(descriptionPlainText && { descriptionPlainText }),
-            listingType: listingType || 'sell',
-            ...(exchangeFor && { exchangeFor }),
-            ...(category && { category }),
-            ...(condition && { condition }),
-            ...(price !== undefined && { price }),
-            ...(priceUnit !== undefined && { priceUnit }),
-            ...(originalPrice !== undefined && { originalPrice }),
-            images: images || [],
-            ...(delivery !== undefined && { delivery }),
-            ...(specs !== undefined && { specs }),
-            updatedAt: new Date()
-          }
+          $set: setFields,
+          ...(normalised.unset.length > 0 && {
+            $unset: Object.fromEntries(normalised.unset.map((k) => [k, ''])),
+          }),
         }
       );
 

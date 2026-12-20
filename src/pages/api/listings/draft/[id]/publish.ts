@@ -8,7 +8,7 @@ import type { FlaggedContent } from '../../../../../types';
 import { isValidObjectId } from '../../../../../schemas/validation.utils';
 import { moderatePost, checkSpamWithGPT, checkImagesWithGPT, createFlaggedContentRecord, mergeModerationResults } from '../../../../../lib/moderation';
 import { requireMemberSession } from '../../../../../lib/auth';
-import { checkListingShape, listingSpamContext, isService } from '../../../../../lib/marketplace/kinds';
+import { checkListingShape, listingSpamContext, normaliseForKind } from '../../../../../lib/marketplace/kinds';
 import { alertContentNew, alertModerationFlagged } from '../../../../../lib/adminAlerts';
 
 export const POST: APIRoute = async ({ request, params }) => {
@@ -55,7 +55,12 @@ export const POST: APIRoute = async ({ request, params }) => {
     }
 
     // Validate draft has all required fields for publishing
-    const shapeIssues = checkListingShape(draft);
+    // Drop what a kind change left behind (also covers drafts saved before the fix).
+    const normalised = normaliseForKind(draft);
+    const unsetFields = new Set(normalised.unset);
+    const shaped = { ...draft, ...normalised.set } as typeof draft;
+    for (const key of unsetFields) delete (shaped as Record<string, unknown>)[key];
+    const shapeIssues = checkListingShape(shaped);
     if (!draft.title || !draft.descriptionPlainText || shapeIssues.length > 0) {
       const WORDS: Record<string, string> = {
         images_required: 'at least one image',
@@ -110,10 +115,13 @@ export const POST: APIRoute = async ({ request, params }) => {
     await listingsCollection.updateOne(
       { _id: new ObjectId(id) },
       {
+        ...(unsetFields.size > 0 && {
+          $unset: Object.fromEntries([...unsetFields].map((k) => [k, ''])),
+        }),
         $set: {
           status: 'available',
           moderationStatus,
-          ...(isService(draft.listingType) && draft.priceUnit === 'absprache' ? { price: 0 } : {}),
+          ...normalised.set,
           // The listing becomes public NOW: the 21-day freshness clock and „new since
           // your last visit" both read createdAt — a draft kept for weeks must not
           // arrive already stale.

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   RAIL_KINDS, LISTING_TYPES, RAIL_TO_API, API_TO_RAIL, railToApi,
   ITEM_CATEGORY_KEYS, SERVICE_CATEGORY_KEYS, ALL_CATEGORY_KEYS,
-  categoryFitsKind, listingSpamContext, checkListingShape, servicePriceLabel, isService,
+  categoryFitsKind, listingSpamContext, checkListingShape, servicePriceLabel, isService, normaliseForKind,
 } from './kinds';
 
 const img = ['https://example.com/a.jpg'];
@@ -115,4 +115,27 @@ test('servicePriceLabel', () => {
   assert.deepEqual(servicePriceLabel({ price: 25, priceUnit: 'stunde' }), { kind: 'stunde', amount: 25 });
   assert.deepEqual(servicePriceLabel({ price: 25, priceUnit: 'pauschal' }), { kind: 'pauschal', amount: 25 });
   assert.deepEqual(servicePriceLabel({ price: null, priceUnit: 'stunde' }), { kind: 'kostenlos', amount: null });
+});
+
+test('normaliseForKind: service drops item fields, absprache zeroes the price', () => {
+  const stale = { listingType: 'service', priceUnit: 'absprache', price: 10, delivery: 'abholung', condition: 'neu', specs: { a: 1 }, exchangeFor: 'x', originalPrice: 5 };
+  const n = normaliseForKind(stale);
+  assert.deepEqual(n.unset.sort(), ['condition', 'delivery', 'exchangeFor', 'originalPrice', 'specs']);
+  assert.deepEqual(n.set, { price: 0 });
+  const h = normaliseForKind({ listingType: 'service', priceUnit: 'stunde', price: 10, delivery: null, condition: '' });
+  assert.deepEqual(h, { set: {}, unset: [] });
+});
+
+test('normaliseForKind: item drops priceUnit', () => {
+  assert.deepEqual(normaliseForKind({ listingType: 'sell', priceUnit: 'stunde', price: 10 }), { set: {}, unset: ['priceUnit'] });
+  assert.deepEqual(normaliseForKind({ listingType: 'sell', price: 10, exchangeFor: 'x' }), { set: {}, unset: ['exchangeFor'] });
+  assert.deepEqual(normaliseForKind({ listingType: 'sell', price: 10 }), { set: {}, unset: [] });
+});
+
+test('normaliseForKind: gift and exchange zero the price and drop originalPrice', () => {
+  assert.deepEqual(normaliseForKind({ listingType: 'gift', price: 10, originalPrice: 20, exchangeFor: 'x', priceUnit: 'pauschal' }).unset.sort(), ['exchangeFor', 'originalPrice', 'priceUnit']);
+  assert.deepEqual(normaliseForKind({ listingType: 'gift', price: 10 }).set, { price: 0 });
+  const ex = normaliseForKind({ listingType: 'exchange', price: 10, originalPrice: 20, exchangeFor: 'x' });
+  assert.deepEqual(ex.set, { price: 0 });
+  assert.deepEqual(ex.unset, ['originalPrice']);
 });

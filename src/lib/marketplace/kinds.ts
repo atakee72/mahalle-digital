@@ -151,3 +151,31 @@ export function servicePriceLabel(l: {
   if (price <= 0) return { kind: 'kostenlos', amount: null };
   return { kind: l.priceUnit === 'pauschal' ? 'pauschal' : 'stunde', amount: price };
 }
+
+/**
+ * What a listing of its kind must drop or reset so no field of an old kind
+ * survives a kind change. Only fields that carry a value are listed in `unset`.
+ */
+export function normaliseForKind(l: ListingShapeInput): {
+  set: Record<string, unknown>;
+  unset: string[];
+} {
+  const set: Record<string, unknown> = {};
+  const unset: string[] = [];
+  const drop = (...keys: (keyof ListingShapeInput)[]) => {
+    for (const k of keys) if (has(l[k])) unset.push(k);
+  };
+  const type = l.listingType;
+  if (isService(type)) {
+    drop('delivery', 'condition', 'specs', 'exchangeFor', 'originalPrice');
+    if (l.priceUnit === 'absprache') set.price = 0;
+    return { set, unset };
+  }
+  drop('priceUnit');
+  if (type === 'gift' || type === 'exchange') {
+    set.price = 0;
+    drop('originalPrice');
+  }
+  if (type === 'sell' || type === 'gift') drop('exchangeFor');
+  return { set, unset };
+}
