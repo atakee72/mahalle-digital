@@ -5,13 +5,16 @@
   //   live        — renders an actual ListingCard with virtual listing data
   //   publishing  — overlays ochre KI-CHECK banner + checklist
   //
-  // RAIL_TO_API: verkaufen → 'sell', tausch → 'exchange', verschenken → 'gift'
+  // RAIL_TO_API: verkaufen → 'sell', tausch → 'exchange', verschenken → 'gift', dienste → 'service'
   import { t } from '../../../../lib/kiosk-i18n';
   import type { Listing } from '../../../../types/listing';
   import type { ListingType } from '../../../../types/listing';
   import ListingCard from '../browse/ListingCard.svelte';
 
-  import { RAIL_TO_API, type RailKind } from '../../../../lib/marketplace/kinds';
+  import {
+    RAIL_TO_API, servicePriceLabel, type RailKind, type PriceUnit,
+  } from '../../../../lib/marketplace/kinds';
+  import CategoryChip from '../primitives/CategoryChip.svelte';
 
   let {
     formState,
@@ -24,6 +27,7 @@
       title: string;
       descriptionPlainText: string;
       price: number | null;
+      priceUnit?: PriceUnit | null;
       originalPrice: number | null;
       delivery: 'abholung' | 'versand' | 'abholungVersand' | null;
       images: string[];
@@ -34,30 +38,56 @@
 
   // Build virtual listing for preview — re-derives on every formState change
   const virtualListing = $derived.by((): Listing => {
-    const { kind, category, title, descriptionPlainText, price, originalPrice, delivery, images } = formState;
+    const { kind, category, title, descriptionPlainText, price, priceUnit, originalPrice, delivery, images } = formState;
+    const service = kind === 'dienste';
     return {
       _id: 'preview',
       title: title || ($t['market.compose.preview.waitingBody']),
       description: descriptionPlainText || '',
       descriptionPlainText: descriptionPlainText || '',
       listingType: kind ? RAIL_TO_API[kind] : 'sell',
-      category: category ?? 'sonstiges',
-      price: price ?? 0,
-      originalPrice: originalPrice ?? null,
+      category: category ?? (service ? 'sonstige-dienste' : 'sonstiges'),
+      price: service && priceUnit === 'absprache' ? 0 : price ?? 0,
+      ...(service ? { priceUnit: priceUnit ?? null } : {}),
+      originalPrice: service ? null : originalPrice ?? null,
       images: images ?? [],
       sellerId: currentUserId ?? 'preview-user',
       status: 'available',
       moderationStatus: 'approved',
       views: 0,
       savedBy: [],
-      delivery: delivery ?? null,
+      delivery: service ? null : delivery ?? null,
       createdAt: new Date(),
       updatedAt: new Date(),
     };
   });
 
+  const isService = $derived(formState.kind === 'dienste');
+
+  // Until the shared card primitives know a service (price line), a service
+  // previews as a plain card of its own: title, category, price in words.
+  const serviceLine = $derived.by(() => {
+    const p = servicePriceLabel({ price: formState.price, priceUnit: formState.priceUnit });
+    if (!formState.priceUnit) return '';
+    if (p.kind === 'absprache') return $t['market.price.absprache'];
+    if (p.kind === 'kostenlos') return $t['market.price.kostenlos'];
+    return p.kind === 'stunde'
+      ? `${p.amount} € ${$t['market.price.unit.stunde']}`
+      : `${p.amount} € ${$t['market.price.unit.pauschal']}`;
+  });
+
   // Checklist items — derived from formState
-  const checklist = $derived([
+  const checklist = $derived(isService ? [
+    { labelKey: 'market.compose.checklist.kind' as const, done: !!formState.kind },
+    { labelKey: 'market.compose.checklist.category' as const, done: !!formState.category },
+    { labelKey: 'market.compose.checklist.titleDesc' as const, done: !!formState.title && !!formState.descriptionPlainText },
+    {
+      labelKey: 'market.compose.checklist.price' as const,
+      done:
+        formState.priceUnit === 'absprache' ||
+        ((formState.priceUnit === 'stunde' || formState.priceUnit === 'pauschal') && formState.price !== null),
+    },
+  ] : [
     {
       labelKey: 'market.compose.checklist.kind' as const,
       done: !!formState.kind,
@@ -203,7 +233,41 @@
 
     <!-- ListingCard (non-interactive) -->
     <div style="pointer-events: none;">
-      <ListingCard listing={virtualListing} />
+      {#if isService}
+        <div
+          style="
+            background: var(--k-paper-warm);
+            border: var(--k-border-ink);
+            border-radius: var(--k-radius-md);
+            padding: 14px;
+            display: flex; flex-direction: column; gap: 8px;
+          "
+        >
+          <div><CategoryChip id={virtualListing.category} mini={true} /></div>
+          <h3
+            style="
+              margin: 0;
+              font-family: var(--k-font-display);
+              font-size: 16px;
+              font-weight: 700;
+              color: var(--k-ink);
+              overflow-wrap: anywhere;
+            "
+          >{virtualListing.title}</h3>
+          {#if serviceLine}
+            <div
+              style="
+                font-family: var(--k-font-serif);
+                font-style: italic;
+                font-size: 20px;
+                color: var(--k-ink);
+              "
+            >{serviceLine}</div>
+          {/if}
+        </div>
+      {:else}
+        <ListingCard listing={virtualListing} />
+      {/if}
     </div>
 
     <!-- Publishing overlay -->

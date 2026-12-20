@@ -13,7 +13,10 @@
   import { showToast, showSuccess, showError } from '../../../../utils/toast';
   import type { Listing, ListingType, ListingDelivery, ListingCondition } from '../../../../types/listing';
 
-  import { RAIL_TO_API, API_TO_RAIL, type RailKind } from '../../../../lib/marketplace/kinds';
+  import {
+    RAIL_TO_API, API_TO_RAIL, ITEM_CATEGORY_KEYS, SERVICE_CATEGORY_KEYS, PRICE_UNITS,
+    checkListingShape, type RailKind, type PriceUnit,
+  } from '../../../../lib/marketplace/kinds';
   import KindPicker from './KindPicker.svelte';
   import ImageSlots from './ImageSlots.svelte';
   import DeliveryRadios from './DeliveryRadios.svelte';
@@ -31,15 +34,8 @@
   } = $props();
 
   // ── Category definitions ─────────────────────────────────────────────
-  // Canonical 13-key kiosk taxonomy (matches KioskCategorySchema + the browse
-  // filter rail). Was a stale 9-key list using the pre-migration 'kind' key,
-  // which blocked creating in garten/spielzeug/handgemacht/sport and would fail
-  // Zod ('kind' → 'kinder').
-  const CATEGORIES = [
-    'moebel', 'garten', 'werkzeug', 'kleidung', 'medien', 'elektronik',
-    'fahrrad', 'pflanze', 'kinder', 'spielzeug', 'handgemacht', 'sport', 'sonstiges',
-  ];
-
+  // Item kinds take the 13 item categories, a service takes the 5 service
+  // categories (shared file; the server refuses a mismatch).
   // ── API kind → rail kind ─────────────────────────────────────────────
 
   // ── Form state ───────────────────────────────────────────────────────
@@ -61,8 +57,15 @@
   );
   // svelte-ignore state_referenced_locally
   let price = $state<number | null>(
-    initialListing?.price != null && initialListing.price > 0 ? initialListing.price : null
+    initialListing?.price != null &&
+      (initialListing.price > 0 ||
+        (initialListing.listingType === 'service' &&
+          (initialListing.priceUnit === 'stunde' || initialListing.priceUnit === 'pauschal')))
+      ? initialListing.price
+      : null
   );
+  // svelte-ignore state_referenced_locally
+  let priceUnit = $state<PriceUnit | null>(initialListing?.priceUnit ?? null);
   // svelte-ignore state_referenced_locally
   let originalPrice = $state<number | null>(initialListing?.originalPrice ?? null);
   // svelte-ignore state_referenced_locally
@@ -112,15 +115,30 @@
     return Object.values(s).some((v) => v && v.trim() !== '');
   }
 
+  const isServiceKind = $derived(kindRail === 'dienste');
+  // Item kinds take the 13 item categories, a service the 5 service ones.
+  const CATEGORIES = $derived<readonly string[]>(
+    kindRail === 'dienste' ? SERVICE_CATEGORY_KEYS : ITEM_CATEGORY_KEYS
+  );
+
+  // ── Kind change ───────────────────────────────────────────────────────
+  // Crossing the item/service line clears the category (it cannot fit the
+  // other kind any more).
+  function handleKindChange(k: RailKind) {
+    if ((k === 'dienste') !== (kindRail === 'dienste')) category = null;
+    kindRail = k;
+  }
+
   // ── Required-field gate ───────────────────────────────────────────────
+  // One shape rule (checkListingShape) shared with the server routes, plus
+  // the text-length rules. For the item kinds this is the old rule: a photo,
+  // a delivery, price >= 0.01 for verkaufen.
   const canPublish = $derived(
     !!kindRail &&
     !!category &&
     title.trim().length >= 5 &&
     descriptionPlainText.trim().length >= 20 &&
-    !!delivery &&
-    images.length >= 1 &&
-    (kindRail === 'verkaufen' ? (price !== null && price >= 0.01) : true)
+    checkListingShape(buildPayload()).length === 0
   );
 
   // ── Edit-mode non-editable guard ──────────────────────────────────────
@@ -149,6 +167,7 @@
     title,
     descriptionPlainText,
     price,
+    priceUnit,
     originalPrice,
     delivery,
     images,
@@ -171,6 +190,7 @@
       title,
       descriptionPlainText,
       price,
+      priceUnit,
       originalPrice,
       delivery,
       condition,
@@ -192,7 +212,7 @@
   // no subscribed field, so the confirmation survives the save itself.
   $effect(() => {
     // Subscribe to every form field.
-    void [kindRail, category, title, descriptionPlainText, price, originalPrice,
+    void [kindRail, category, title, descriptionPlainText, price, priceUnit, originalPrice,
       delivery, condition, specs, images];
     draftSaved = false;
   });
@@ -209,6 +229,7 @@
       if (saved.title) title = saved.title;
       if (saved.descriptionPlainText) descriptionPlainText = saved.descriptionPlainText;
       if (saved.price != null) price = saved.price;
+      if (saved.priceUnit && (PRICE_UNITS as readonly string[]).includes(saved.priceUnit)) priceUnit = saved.priceUnit;
       if (saved.originalPrice != null) originalPrice = saved.originalPrice;
       if (saved.delivery) delivery = saved.delivery;
       if (saved.condition) condition = saved.condition;
@@ -223,6 +244,21 @@
   // Build the listing payload from current form state. Used by both publish
   // and draft-save (draft accepts a partial — fields default to undefined).
   function buildPayload() {
+    if (kindRail === 'dienste') {
+      // A service sends no delivery, condition, specs or originalPrice; its
+      // price is a number only for a per-hour or flat fee.
+      const counted = priceUnit === 'stunde' || priceUnit === 'pauschal';
+      return {
+        title: title.trim(),
+        description: descriptionPlainText.trim(),
+        descriptionPlainText: descriptionPlainText.trim(),
+        listingType: 'service' as const,
+        category: category || undefined,
+        priceUnit: priceUnit || undefined,
+        price: counted ? price ?? undefined : undefined,
+        images,
+      };
+    }
     return {
       title: title.trim(),
       description: descriptionPlainText.trim(),
@@ -367,10 +403,12 @@
     s01: !!kindRail,
     s02: !!category,
     s03: title.trim().length >= 5 && descriptionPlainText.trim().length >= 20,
-    s04: images.length >= 1,
-    s05: kindRail === 'verkaufen'
-      ? (price !== null && price >= 0.01 && !!delivery)
-      : !!delivery,
+    s04: isServiceKind || images.length >= 1,
+    s05: isServiceKind
+      ? (priceUnit === 'absprache' || ((priceUnit === 'stunde' || priceUnit === 'pauschal') && price !== null && price >= 0))
+      : kindRail === 'verkaufen'
+        ? (price !== null && price >= 0.01 && !!delivery)
+        : !!delivery,
     s06: true, // optional — always "done"
   });
 
@@ -488,7 +526,12 @@
           {/if}
         </div>
 
-        <KindPicker value={kindRail} onChange={(k) => { kindRail = k; }} />
+        <KindPicker
+          value={kindRail}
+          onChange={handleKindChange}
+          hide={mode === 'edit' && initialListing && initialListing.listingType !== 'service' ? ['dienste'] : []}
+          locked={mode === 'edit' && initialListing?.listingType === 'service'}
+        />
       </div>
 
       <!-- §02 Category -->
@@ -669,6 +712,17 @@
               margin-top: 3px;
             "
           >{descriptionPlainText.length}/2000 · mind. 20 Zeichen</div>
+          {#if isServiceKind}
+            <div
+              style="
+                font-family: var(--k-font-serif);
+                font-style: italic;
+                font-size: 12px;
+                color: var(--k-ink-mute);
+                margin-top: 6px;
+              "
+            >{$t['market.compose.service.businessHint']}</div>
+          {/if}
         </div>
       </div>
 
@@ -707,6 +761,18 @@
           {/if}
         </div>
 
+        {#if isServiceKind}
+          <div
+            style="
+              font-family: var(--k-font-serif);
+              font-style: italic;
+              font-size: 12px;
+              color: var(--k-ink-mute);
+              margin-bottom: 10px;
+            "
+          >{$t['market.compose.service.photoHint']}</div>
+        {/if}
+
         <ImageSlots
           {images}
           {catColor}
@@ -743,11 +809,122 @@
               font-weight: 700;
               color: var(--k-ink);
             "
-          >{kindRail === 'verkaufen' ? 'Preis & Übergabe' : 'Übergabe'}</span>
+          >{isServiceKind ? 'Preis' : kindRail === 'verkaufen' ? 'Preis & Übergabe' : 'Übergabe'}</span>
           {#if sectionDone.s05}
             <span style="margin-left: auto; color: var(--k-moss); font-size: 16px;">✓</span>
           {/if}
         </div>
+
+        {#if isServiceKind}
+          <!-- Service: pricing unit + price (no original price, no delivery) -->
+          <div
+            style="
+              font-family: var(--k-font-mono);
+              font-size: 9px;
+              color: var(--k-ink-mute);
+              letter-spacing: 0.1em;
+              text-transform: uppercase;
+              margin-bottom: 6px;
+            "
+          >{$t['market.compose.priceUnit.label']} <span style="color: var(--k-wine);">*</span></div>
+          <div style="display: flex; flex-direction: column; gap: 4px; margin-bottom: 16px;">
+            {#each PRICE_UNITS as unit (unit)}
+              {@const active = priceUnit === unit}
+              <label
+                style="
+                  display: flex;
+                  align-items: center;
+                  gap: 10px;
+                  padding: 8px 12px;
+                  background: {active ? 'var(--k-paper-warm)' : 'transparent'};
+                  border: {active ? '1.5px solid var(--k-ink)' : '1px solid var(--k-rule)'};
+                  border-radius: var(--k-radius-sm);
+                  font-size: 13px;
+                  font-weight: {active ? 600 : 500};
+                  cursor: pointer;
+                  user-select: none;
+                "
+              >
+                <input
+                  type="radio"
+                  name="priceUnit"
+                  value={unit}
+                  checked={active}
+                  onchange={() => { priceUnit = unit; }}
+                  style="position: absolute; opacity: 0; width: 0; height: 0;"
+                />
+                <span
+                  style="
+                    width: 16px; height: 16px;
+                    border-radius: 50%;
+                    border: 2px solid {active ? 'var(--k-ink)' : 'var(--k-ink-mute)'};
+                    background: {active ? 'var(--k-ink)' : 'transparent'};
+                    position: relative;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    flex-shrink: 0;
+                  "
+                >
+                  {#if active}
+                    <span style="position: absolute; inset: 3px; border-radius: 50%; background: var(--k-paper);"></span>
+                  {/if}
+                </span>
+                <span style="flex: 1; color: {active ? 'var(--k-ink)' : 'var(--k-ink-soft)'};">
+                  {$t[`market.compose.priceUnit.${unit}` as keyof typeof $t]}
+                </span>
+              </label>
+            {/each}
+          </div>
+
+          {#if priceUnit === 'stunde' || priceUnit === 'pauschal'}
+            <div>
+              <div
+                style="
+                  font-family: var(--k-font-mono);
+                  font-size: 9px;
+                  color: var(--k-ink-mute);
+                  letter-spacing: 0.1em;
+                  text-transform: uppercase;
+                  margin-bottom: 4px;
+                "
+              >Preis (€) <span style="color: var(--k-wine);">*</span></div>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={price ?? ''}
+                oninput={(e) => {
+                  const v = parseFloat((e.currentTarget as HTMLInputElement).value);
+                  price = isNaN(v) ? null : v;
+                }}
+                placeholder="0,00"
+                style="
+                  width: 100%;
+                  box-sizing: border-box;
+                  background: {price != null && price >= 0 ? 'var(--k-paper-warm)' : 'var(--k-paper-soft)'};
+                  border: {price != null && price >= 0 ? '1.5px solid var(--k-ink)' : '1px dashed var(--k-rule)'};
+                  border-radius: var(--k-radius-sm);
+                  padding: 9px 12px;
+                  font-family: var(--k-font-display);
+                  font-size: 15px;
+                  font-weight: 700;
+                  color: var(--k-ink);
+                  outline: none;
+                "
+              />
+              <div
+                style="
+                  font-family: var(--k-font-serif);
+                  font-style: italic;
+                  font-size: 12px;
+                  color: var(--k-ink-mute);
+                  margin-top: 4px;
+                "
+              >{$t['market.compose.service.priceHint']}</div>
+            </div>
+          {/if}
+        {/if}
 
         <!-- Price fields — only for verkaufen -->
         {#if kindRail === 'verkaufen'}
@@ -830,14 +1007,17 @@
           </div>
         {/if}
 
-        <!-- Delivery -->
-        <DeliveryRadios
-          value={delivery}
-          onChange={(v) => { delivery = v; }}
-        />
+        <!-- Delivery (items only) -->
+        {#if !isServiceKind}
+          <DeliveryRadios
+            value={delivery}
+            onChange={(v) => { delivery = v; }}
+          />
+        {/if}
       </div>
 
-      <!-- §06 Optional Details -->
+      <!-- §06 Optional Details (items only) -->
+      {#if !isServiceKind}
       <div
         style="
           background: var(--k-paper-warm);
@@ -877,6 +1057,18 @@
           onSpecsChange={(s) => { specs = s; }}
         />
       </div>
+      {/if}
+
+      {#if isServiceKind}
+        <div
+          style="
+            font-family: var(--k-font-serif);
+            font-style: italic;
+            font-size: 13px;
+            color: var(--k-ink-mute);
+          "
+        >{$t['market.service.venueNote']}</div>
+      {/if}
 
       <!-- ── Action buttons (desktop) ─────────────────────────────────── -->
       <div

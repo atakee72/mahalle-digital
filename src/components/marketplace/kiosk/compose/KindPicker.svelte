@@ -1,7 +1,7 @@
 <script lang="ts">
-  // 3-card radio grid for listing kind selection.
-  // Uses GERMAN rail keys (verkaufen / tausch / verschenken).
-  // The orchestrator (compose page) translates to API enum (sell/exchange/gift).
+  // 4-card radio grid for listing kind selection.
+  // Uses GERMAN rail keys (verkaufen / tausch / verschenken / dienste).
+  // The orchestrator (compose page) translates to API enum (sell/exchange/gift/service).
   import { t } from '../../../../lib/kiosk-i18n';
 
   import type { RailKind } from '../../../../lib/marketplace/kinds';
@@ -9,10 +9,14 @@
 
   let {
     value,
-    onChange
+    onChange,
+    hide = [],
+    locked = false
   }: {
     value: Kind | null;
     onChange: (k: Kind) => void;
+    hide?: Kind[];
+    locked?: boolean;
   } = $props();
 
   const kinds: {
@@ -43,17 +47,30 @@
       icon: '✦',
       colorVar: '--k-moss',
     },
+    {
+      id: 'dienste',
+      labelKey: 'market.compose.kind.dienste',
+      noteKey: 'market.compose.kind.dienste.note',
+      icon: '✎',
+      colorVar: '--k-ochre',
+    },
   ];
+
+  const shown = $derived(kinds.filter((k) => !hide.includes(k.id)));
 </script>
 
-<!-- Stacked below sm: three 1fr columns can't shrink under the cards' min-content
-     (min-width:auto) and force the whole form column past a 375px viewport. -->
-<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-  {#each kinds as k (k.id)}
+<!-- Stacked below sm, then 2x2: the form column is too narrow for four cards in a
+     row (the long word „Dienstleistungsangebot" would be cut). Grid items get
+     min-w-0 so a long word wraps inside its card instead of widening the column. -->
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+  {#each shown as k (k.id)}
     {@const active = value === k.id}
     <button
       type="button"
-      onclick={() => onChange(k.id)}
+      onclick={() => { if (!locked) onChange(k.id); }}
+      disabled={locked}
+      aria-pressed={active}
+      class="min-w-0"
       style="
         background: {active ? `var(${k.colorVar})` : 'var(--k-paper-warm)'};
         color: {active ? 'var(--k-paper)' : 'var(--k-ink)'};
@@ -63,7 +80,8 @@
         display: flex;
         flex-direction: column;
         gap: 6px;
-        cursor: pointer;
+        cursor: {locked ? 'default' : 'pointer'};
+        opacity: {locked && !active ? 0.55 : 1};
         box-shadow: {active ? '2px 2px 0 var(--k-ink)' : 'none'};
         text-align: left;
         width: 100%;
@@ -114,6 +132,8 @@
           font-size: 17px;
           font-weight: 700;
           letter-spacing: -0.01em;
+          hyphens: auto;
+          overflow-wrap: anywhere;
         "
       >{$t[k.labelKey as keyof typeof $t]}</div>
 
@@ -123,9 +143,22 @@
           font-family: var(--k-font-serif);
           font-style: italic;
           font-size: 12px;
+          overflow-wrap: anywhere;
           color: {active ? 'color-mix(in srgb, var(--k-paper) 80%, transparent)' : 'var(--k-ink-mute)'};
         "
       >{$t[k.noteKey as keyof typeof $t]}</div>
     </button>
   {/each}
 </div>
+
+{#if locked}
+  <div
+    style="
+      margin-top: 10px;
+      font-family: var(--k-font-serif);
+      font-style: italic;
+      font-size: 13px;
+      color: var(--k-ink-mute);
+    "
+  >{$t['market.compose.kind.locked']}</div>
+{/if}
