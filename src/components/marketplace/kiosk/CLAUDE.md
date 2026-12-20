@@ -83,9 +83,11 @@ Loaded lazily when Claude reads/edits files in `src/components/marketplace/kiosk
 Order in the top-left strap stack (topmost = highest priority):
 1. `entwurf` — draft badge (author-only, not shown in public feed)
 2. `bump` — recently bumped (within 7 days of last bump)
-3. `reserviert` — reserved for a buyer
-4. `altpapier` — stale listing (≥ 21 days old)
-5. `StatusBadge` (author-only, moderation state) — last in the stack
+3. `service` — the listing is a service offer (ochre, ink text; since 2026-12-21)
+4. `verkauft` — sold item; for a service `beendet` takes its place (same look: struck, faded)
+5. `reserviert` — reserved for a buyer (never on a service)
+6. `altpapier` — stale listing (≥ 21 days old)
+7. `StatusBadge` (author-only, moderation state) — last in the stack
 
 The stack is intentionally additive. A listing that was bumped at day 22 wears `altpapier + bump` simultaneously (A5). Each strap communicates a different signal.
 
@@ -262,18 +264,26 @@ Hidden on pagination (`offset > 0`) and on any filtered view (kind/cat/search/vi
 **Mobile sticky contact bar — keep `display` in CLASSES, never inline** (`df97454b`, 2026-09-05): the `{#if !isOwner}` sticky "↑ Nachricht senden" bar is `lg:hidden` (mobile-only; on desktop the sidebar form's "→ senden" is the CTA). It had an inline `style="display:flex"`, and **an inline `display` always beats a class**, so `lg:hidden` never hid it — the bar showed on desktop, doubling the CTA and covering the page. Fixed by moving `display/align/gap` to `flex items-center gap-2.5` classes. Do NOT put `display` back in the style attribute — it silently re-breaks the responsive hide.
 
 ### Kind-key bridge (rail vs API)
-`MarketFilterRail.svelte` and the URL bar speak German keys: `verkaufen`, `tausch`, `verschenken`.
-The data layer, DB, and API speak English enum values: `sell`, `exchange`, `gift`.
+`MarketFilterRail.svelte` and the URL bar speak German keys: `verkaufen`, `tausch`, `verschenken`, `dienste`.
+The data layer, DB, and API speak English enum values: `sell`, `exchange`, `gift`, `service`.
 
-`MarketplaceBrowseInner.svelte` has the translation maps:
-```ts
-const RAIL_TO_API = { verkaufen: 'sell', tausch: 'exchange', verschenken: 'gift' };
-const API_TO_RAIL = { sell: 'verkaufen', exchange: 'tausch', gift: 'verschenken' };
-```
+Since 2026-12-21 the maps live in ONE shared pure file, `src/lib/marketplace/kinds.ts` (`RAIL_TO_API`, `API_TO_RAIL`, `railToApi()`); `MarketplaceBrowseInner.svelte` adds only the `all` entry. The compose form, the SSR page and the queries import the same file.
 
 Compose flow uses the same convention: the category/kind pickers emit German keys → the submit handler translates before posting to the API. **Don't bypass these maps** by writing English kind values directly into URLs or filter state.
 
 **`price` is optional at the schema base** (`ListingCreateSchema`, since 2026-09-02) — exchange/gift listings carry no price and `MarketComposeInner` sends `price: undefined` for them. A `superRefine` enforces that only `sell` listings must have a price (> 0.01) and that exchange/gift must NOT. **Don't make base `price` required again** — it rejected every exchange/gift publish with `price: Required` before the refine ever ran (silent 400 in the compose UI). `listings/create.ts` reads `finalPrice = (exchange|gift) ? 0 : (price ?? 0)` — the `?? 0` is a never-hit tsc narrow (sell always has a price by then).
+
+### Service listings (2026-12-21)
+A fourth kind: a member offers a service (`listingType: 'service'`, rail key `dienste`). Offers only; businesses may post too, paid is allowed.
+- **One home for the rules: `src/lib/marketplace/kinds.ts`** (dependency-free): the kind maps, the category key lists, `isService()`, `categoryFitsKind()`, `servicePriceLabel()`, `normaliseForKind()` and `checkListingShape()`, the one check for a complete listing. Tests: `kinds.test.ts`. Every surface branches on `isService(listing.listingType)`; an item (sell / exchange / gift) is unchanged.
+- **Five service categories, valid only on a service:** `nachhilfe`, `reparatur`, `haushalt`, `betreuung`, `sonstige-dienste`. The 13 item keys are valid only on an item. The filter rail shows the five when the kind is `dienste`, the 13 otherwise; crossing that line clears the category in the same URL write.
+- **`priceUnit`** (`stunde` | `pauschal` | `absprache`, services only). Display (`servicePriceLabel()`, `PriceTag.svelte`): `absprache` = „nach Absprache" (price stored 0); price 0 = „kostenlos"; otherwise „25 € / Std." or „25 € pauschal".
+- **Photo optional (0 to 5).** Without one, `ListingImagePlaceholder` draws a line glyph of the category on the stripes; the detail gallery shows only that placeholder (no thumbs, counter, lightbox or hint).
+- **No delivery, condition, specs, exchangeFor or originalPrice.** Cards and the detail page render no delivery pill, no spec strip; `needsBackfill` ignores a missing delivery on a service.
+- **Status:** `sold` is „beendet" in the UI (strap `beendet`, buttons „als beendet" / „wieder anbieten", edit blocked with its own text). The server refuses `reserved`; the owner view has no reserve toggle.
+- **No item to service switch in edit:** the server answers `400 kind_change_not_allowed`; the compose form hides the service card when editing an item and shows the kind locked when editing a service.
+- **Out of Kiez-Brief and landing:** their listing queries carry `listingType: { $ne: 'service' }`. Freshness (21 days), bump, contact relay, drafts, daily limit and moderation are the same as for items; only the spam-check context string differs (`listingSpamContext()`).
+- **Detail page:** one muted line under the contact form (`market.service.venueNote`: Mahalle is only the venue).
 
 ### `canMutateListing` guard
 Located at `src/lib/listingActions.ts`. Central guard called by all listing mutation endpoints (edit, delete, bump, status-change).

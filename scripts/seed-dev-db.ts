@@ -91,16 +91,25 @@ async function main(): Promise<void> {
   ];
 
   const listing = (sellerId: string, title: string, extra: Record<string, unknown> = {}) => ({
-    title, description: 'Dev-Testinserat — kein echter Artikel.', category: 'household', condition: 'good',
+    title, description: 'Dev-Testinserat — kein echter Artikel.', descriptionPlainText: 'Dev-Testinserat — kein echter Artikel.',
+    category: 'moebel', condition: 'good',
     price: 10, images: [], sellerId, status: 'available', views: 0, savedBy: [],
-    delivery: 'pickup', listingKind: 'sell', moderationStatus: 'approved',
+    delivery: 'abholung', listingType: 'sell', moderationStatus: 'approved',
     createdAt: daysAgo(2), updatedAt: now, lastBumpedAt: now,
     ...extra,
   });
 
+  // A service carries no condition, no delivery and may have no photo.
+  const service = (sellerId: string, title: string, extra: Record<string, unknown> = {}) => {
+    const { condition: _c, delivery: _d, ...base } = listing(sellerId, title, { listingType: 'service' });
+    return { ...base, description: 'Dev-Testangebot — kein echter Service.', descriptionPlainText: 'Dev-Testangebot — kein echter Service.', ...extra };
+  };
+
   const listings = [
     listing(ayse, 'Bücherregal (Testdaten)'),
-    listing(jonas, 'Zimmerpflanze zu verschenken', { listingKind: 'gift', price: 0 }),
+    listing(jonas, 'Zimmerpflanze zu verschenken', { listingType: 'gift', category: 'pflanze', price: 0 }),
+    service(ayse, 'Mathe-Nachhilfe (Testdaten)', { category: 'nachhilfe', priceUnit: 'stunde', price: 20 }),
+    service(jonas, 'Fahrrad-Reparatur (Testdaten)', { category: 'reparatur', priceUnit: 'absprache', price: 0 }),
     listing(admin, 'Entwurf-Beispiel', { status: 'draft', moderationStatus: 'pending' }),
   ];
 

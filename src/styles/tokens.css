@@ -259,6 +259,7 @@ body {
   --strap-reserviert-bg:    #6f2f59; /* plum   — soft-lock */
   --strap-verkauft-bg:      #7a7264; /* inkMute (struck) — sold */
   --strap-entwurf-bg:       transparent; /* outline-only — drafts */
+  --strap-service-bg:       #e8a53a; /* ochre  — Dienstleistungsangebot (ink text) */
 
   /* ─── Delivery icon tokens ──────────────────────────────── */
   --delivery-abholung-icon:        "↗";     /* Nur Abholung / Pickup only */
@@ -302,6 +303,7 @@ body {
 .kiosk-strap--reserviert    { background: var(--strap-reserviert-bg);    color: var(--k-paper); }
 .kiosk-strap--verkauft      { background: var(--strap-verkauft-bg);      color: var(--k-paper); }
 .kiosk-strap--entwurf       { color: var(--k-ink); }
+.kiosk-strap--service       { background: var(--strap-service-bg);       color: var(--k-ink);   }
 
 /* ─── Category chip — outline style, fills when active ───────── */
 .cat-chip {

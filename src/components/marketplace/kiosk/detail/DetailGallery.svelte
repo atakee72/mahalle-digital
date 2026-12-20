@@ -2,13 +2,14 @@
   import { t } from '../../../../lib/kiosk-i18n';
   import { lockPageScroll } from '../../../../lib/scrollLock';
   import type { Listing } from '../../../../types/listing';
+  import { isService } from '../../../../lib/marketplace/kinds';
   import ListingImagePlaceholder from '../primitives/ListingImagePlaceholder.svelte';
   import MarketStrap from '../primitives/MarketStrap.svelte';
 
   let {
     listing,
   }: {
-    listing: Pick<Listing, 'images' | 'category' | 'isBumped' | 'status'>;
+    listing: Pick<Listing, 'images' | 'category' | 'isBumped' | 'status' | 'listingType'>;
   } = $props();
 
   let currentIndex = $state(0);
@@ -19,6 +20,9 @@
 
   const images = $derived(listing.images ?? []);
   const count = $derived(images.length);
+  const service = $derived(isService(listing.listingType));
+  // A service without a photo: the placeholder alone, nothing to open or flip through.
+  const bareService = $derived(service && count === 0);
 
   function nav(direction: 1 | -1) {
     if (count === 0) return;
@@ -100,12 +104,15 @@
     <!-- Status strap stack — top-left. Sold/reserved take priority as the
          lifecycle signal (sold detail is owner-only; reserved is visible to
          buyers too), then bump. -->
-    {#if listing.status === 'sold' || listing.status === 'reserved' || listing.isBumped === true}
+    {#if service || listing.status === 'sold' || listing.status === 'reserved' || listing.isBumped === true}
       <div
         style="position: absolute; top: 14px; left: 14px; display: flex; flex-direction: column; gap: 4px; pointer-events: none;"
       >
+        {#if service}
+          <MarketStrap kind="service" small={true} />
+        {/if}
         {#if listing.status === 'sold'}
-          <MarketStrap kind="verkauft" small={true} />
+          <MarketStrap kind={service ? 'beendet' : 'verkauft'} small={true} />
         {:else if listing.status === 'reserved'}
           <MarketStrap kind="reserviert" small={true} />
         {/if}
@@ -205,12 +212,14 @@
   {/if}
 
   <!-- Footer hint -->
+  {#if !bareService}
   <div
     style="
       font-family: var(--k-font-mono); font-size: 9.5px;
       color: var(--k-ink-mute); margin-top: 8px; letter-spacing: 0.05em;
     "
   >↗ {$t['market.detail.gallery.hint']}</div>
+  {/if}
 </div>
 
 <!-- Lightbox dialog -->

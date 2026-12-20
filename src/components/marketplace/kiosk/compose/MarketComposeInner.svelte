@@ -437,9 +437,13 @@
   >
     <div style="font-weight: 700; margin-bottom: 6px;">Bearbeiten gesperrt</div>
     <div style="color: var(--k-ink-soft);">
-      Diese Anzeige wird gerade geprüft oder ist gerade reserviert/verkauft.
-      Bearbeiten ist erst wieder möglich, wenn die Prüfung abgeschlossen ist
-      oder du den Status zurücksetzt.
+      {#if initialListing?.status === 'sold' && initialListing.listingType === 'service'}
+        {$t['market.owner.edit.blockedEnded']}
+      {:else}
+        Diese Anzeige wird gerade geprüft oder ist gerade reserviert/verkauft.
+        Bearbeiten ist erst wieder möglich, wenn die Prüfung abgeschlossen ist
+        oder du den Status zurücksetzt.
+      {/if}
     </div>
   </div>
 

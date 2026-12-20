@@ -4,6 +4,7 @@
   import { resolveCategory } from '../../../../lib/marketplaceResolvers';
   import { formatRelativeTime } from '../../../../lib/marketplaceFormat';
   import type { Listing } from '../../../../types/listing';
+  import { isService } from '../../../../lib/marketplace/kinds';
 
   import CategoryChip from '../primitives/CategoryChip.svelte';
   import DeliveryPill from '../primitives/DeliveryPill.svelte';
@@ -66,6 +67,7 @@
   const reserved = $derived(listing.status === 'reserved');
   const sold = $derived(listing.status === 'sold');
   const draft = $derived(listing.status === 'draft');
+  const service = $derived(isService(listing.listingType));
 
   // Owner-facing: this listing is past 21d → public can't see it; the author
   // needs to bump (or delete). Server-computed `isPubliclyHidden` virtual.
@@ -131,7 +133,7 @@
       alt={listing.title}
     />
 
-    <!-- Top-left strap stack: entwurf → bump → reserviert.
+    <!-- Top-left strap stack: entwurf → bump → service → verkauft/beendet/reserviert.
          altpapier + altbestand were removed in May 2026 — past-21d listings
          are hidden from public entirely; the owner sees a grayed card +
          warning chip in their „Meine Anzeigen" view (see isHiddenFromPublic
@@ -151,8 +153,11 @@
       {#if bumped}
         <MarketStrap kind="bump" small={true} />
       {/if}
+      {#if service}
+        <MarketStrap kind="service" small={true} />
+      {/if}
       {#if sold}
-        <MarketStrap kind="verkauft" small={true} />
+        <MarketStrap kind={service ? 'beendet' : 'verkauft'} small={true} />
       {:else if reserved}
         <MarketStrap kind="reserviert" small={true} />
       {/if}
@@ -255,7 +260,7 @@
       "
     >
       <PriceTag {listing} size="sm" />
-      {#if listing.delivery}
+      {#if listing.delivery && !service}
         <DeliveryPill kind={listing.delivery} />
       {/if}
     </div>

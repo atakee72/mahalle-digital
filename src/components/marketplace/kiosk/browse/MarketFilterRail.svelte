@@ -1,8 +1,8 @@
 <script lang="ts">
   // Marketplace filter rail — two rows:
-  //   Row 1: Kind toggle (Alle / Verkaufen / Tausch / Verschenken) +
+  //   Row 1: Kind toggle (Alle / Verkaufen / Tausch / Verschenken / Services) +
   //           Saved + Mine toggles + Search input
-  //   Row 2: Category chips (9 categories, horizontal scroll on mobile)
+  //   Row 2: Category chips (13 item or 5 service categories, horizontal scroll on mobile)
   //
   // Callback-prop pattern: this component is dumb. The parent orchestrator
   // (Task 2.5) owns URL persistence + state. The rail calls onKindChange,
@@ -14,23 +14,12 @@
   import { scrollFade } from '../../../../lib/scrollFade';
   import CategoryChip from '../primitives/CategoryChip.svelte';
 
-  import type { RailKind } from '../../../../lib/marketplace/kinds';
+  import {
+    ITEM_CATEGORY_KEYS,
+    SERVICE_CATEGORY_KEYS,
+    type RailKind,
+  } from '../../../../lib/marketplace/kinds';
   type KindKey = 'all' | RailKind;
-  type CatKey =
-    | 'moebel'
-    | 'garten'
-    | 'werkzeug'
-    | 'kleidung'
-    | 'medien'
-    | 'elektronik'
-    | 'fahrrad'
-    | 'pflanze'
-    | 'kinder'
-    | 'spielzeug'
-    | 'handgemacht'
-    | 'sport'
-    | 'sonstiges';
-
   let {
     activeKind = 'all',
     activeCat = null,
@@ -62,23 +51,13 @@
     { id: 'verkaufen',   labelKey: 'market.filter.kind.verkaufen' },
     { id: 'tausch',      labelKey: 'market.filter.kind.tausch' },
     { id: 'verschenken', labelKey: 'market.filter.kind.verschenken' },
+    { id: 'dienste',     labelKey: 'market.filter.kind.dienste' },
   ];
 
-  const CAT_KEYS: CatKey[] = [
-    'moebel',
-    'garten',
-    'werkzeug',
-    'kleidung',
-    'medien',
-    'elektronik',
-    'fahrrad',
-    'pflanze',
-    'kinder',
-    'spielzeug',
-    'handgemacht',
-    'sport',
-    'sonstiges',
-  ];
+  // The services have their own five categories; every other kind (incl. Alle) shows the 13 item ones.
+  const CAT_KEYS: readonly string[] = $derived(
+    activeKind === 'dienste' ? SERVICE_CATEGORY_KEYS : ITEM_CATEGORY_KEYS,
+  );
 
   function handleSearchInput(e: Event) {
     onSearchChange((e.target as HTMLInputElement).value);
@@ -107,7 +86,7 @@
       class="kiosk-scroll-fade no-scrollbar flex items-center gap-3 overflow-x-auto w-full lg:w-auto lg:flex-wrap lg:overflow-visible"
     >
 
-    <!-- Kind section: label + 4 pills -->
+    <!-- Kind section: label + 5 pills -->
     <div class="flex items-center gap-2 shrink-0" data-tour="markt-kinds">
       <!-- Label -->
       <span
@@ -117,7 +96,7 @@
         {$t['market.filter.kind.label']}
       </span>
 
-      <!-- 4 kind pills -->
+      <!-- 5 kind pills -->
       {#each KIND_PILLS as pill (pill.id)}
         <button
           type="button"

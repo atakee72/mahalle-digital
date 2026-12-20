@@ -1011,6 +1011,8 @@ const de = {
   'market.detail.toast.statusFailed': 'Status konnte nicht geändert werden. Bitte versuch es erneut.',
   'market.detail.toast.markedReserved': 'Als reserviert markiert.',
   'market.detail.toast.markedSold': 'Als verkauft markiert.',
+  'market.detail.toast.markedEnded': 'Als beendet markiert.',
+  'market.detail.toast.offeredAgain': 'Wieder angeboten.',
   'market.detail.toast.reservationCleared': 'Reservierung aufgehoben.',
   'market.detail.toast.deleteFailed': 'Löschen fehlgeschlagen. Bitte versuch es erneut.',
 
@@ -3260,6 +3262,8 @@ const en: Dict = {
   'market.detail.toast.statusFailed': "Couldn't change the status. Please try again.",
   'market.detail.toast.markedReserved': 'Marked as reserved.',
   'market.detail.toast.markedSold': 'Marked as sold.',
+  'market.detail.toast.markedEnded': 'Marked as ended.',
+  'market.detail.toast.offeredAgain': 'Offered again.',
   'market.detail.toast.reservationCleared': 'Reservation cleared.',
   'market.detail.toast.deleteFailed': 'Delete failed. Please try again.',
 

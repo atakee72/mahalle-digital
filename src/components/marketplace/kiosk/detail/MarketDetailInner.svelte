@@ -4,6 +4,7 @@
   import { resolveCategory } from '../../../../lib/marketplaceResolvers';
   import { linkifySegments, displayUrl } from '../../../../lib/linkify';
   import { bumpListing } from '../../../../hooks/api/useBumpListingMutation';
+  import { isService } from '../../../../lib/marketplace/kinds';
   import { setListingStatus } from '../../../../hooks/api/useListingStatusMutation';
 
   import DetailGallery from './DetailGallery.svelte';
@@ -129,7 +130,8 @@
 
   // ─── Price+delivery row visibility ────────────────────────────────────────
 
-  const showDelivery = $derived(listing.delivery != null);
+  const service = $derived(isService(listing.listingType));
+  const showDelivery = $derived(!service && listing.delivery != null);
 
   // ─── Owner backfill detection ─────────────────────────────────────────────
 
@@ -137,7 +139,7 @@
   const needsBackfill = $derived(
     isOwner && (
       categoryResolution.legacy ||
-      listing.delivery == null
+      (!service && listing.delivery == null)
     ),
   );
 
@@ -169,9 +171,11 @@
       showError(result.error === 'account_banned' ? $t['market.detail.toast.banned'] : $t['market.detail.toast.statusFailed']);
       return;
     }
+    const wasSold = listing.status === 'sold';
     const successMsg =
       status === 'reserved' ? $t['market.detail.toast.markedReserved'] :
-      status === 'sold'     ? $t['market.detail.toast.markedSold']     :
+      status === 'sold'     ? (service ? $t['market.detail.toast.markedEnded'] : $t['market.detail.toast.markedSold']) :
+      service && wasSold    ? $t['market.detail.toast.offeredAgain'] :
                               $t['market.detail.toast.reservationCleared'];
     showSuccess(successMsg);
     listing = {
@@ -322,7 +326,9 @@
         />
       {:else}
         <!-- SpecStrip (only when any spec is filled) -->
-        <SpecStrip {listing} />
+        {#if !service}
+          <SpecStrip {listing} />
+        {/if}
       {/if}
       <!-- end rejected/normal branch -->
 
@@ -405,6 +411,15 @@
         <!-- Contact form (anchor target for mobile CTA scroll) -->
         <div id="market-contact-form">
           <ContactForm {listing} />
+          {#if service}
+            <p
+              style="
+                margin: 10px 0 0;
+                font-family: var(--k-font-mono); font-size: 11px; line-height: 1.5;
+                color: var(--k-ink-mute); letter-spacing: 0.02em;
+              "
+            >{$t['market.service.venueNote']}</p>
+          {/if}
         </div>
       {/if}
 

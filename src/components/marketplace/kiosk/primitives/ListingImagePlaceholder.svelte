@@ -1,6 +1,7 @@
 <script lang="ts">
   import { resolveCategory } from '../../../../lib/marketplaceResolvers';
   import { optimizeCloudinary } from '../../../../utils/cloudinary';
+  import { SERVICE_CATEGORY_KEYS } from '../../../../lib/marketplace/kinds';
 
   let {
     category,
@@ -31,6 +32,13 @@
   const fontSize = $derived(lead ? '11px' : '9.5px');
 
   const imgUrl = $derived(src ? optimizeCloudinary(src) : null);
+
+  // A service may have no photo: one large line glyph on the stripes instead.
+  const glyphKey = $derived(
+    !imgUrl && resolved.key && (SERVICE_CATEGORY_KEYS as readonly string[]).includes(resolved.key)
+      ? resolved.key
+      : null,
+  );
 </script>
 
 <div
@@ -65,6 +73,34 @@
         border-radius: calc(var(--k-radius-md) - 1px);
       "
     />
+  {/if}
+  {#if glyphKey}
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 48 48"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2.2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      style="position: absolute; top: 50%; left: 50%; height: 40%; width: auto; max-width: 60%; transform: translate(-50%, -50%); color: var({colorVar});"
+    >
+      {#if glyphKey === 'nachhilfe'}
+        <path d="M24 12v26" />
+        <path d="M24 12c-4-3-10-3-16-2v26c6-1 12-1 16 2" />
+        <path d="M24 12c4-3 10-3 16-2v26c-6-1-12-1-16 2" />
+      {:else if glyphKey === 'reparatur'}
+        <path d="M30 8a9 9 0 0 0-8 12L8 34a3.5 3.5 0 0 0 6 6l14-14a9 9 0 0 0 12-8l-6 5-5-1-1-5 5-6z" />
+      {:else if glyphKey === 'haushalt'}
+        <path d="M6 24 24 8l18 16" />
+        <path d="M11 20v20h26V20" />
+        <path d="M20 40V28h8v12" />
+      {:else if glyphKey === 'betreuung'}
+        <path d="M24 40C10 30 6 22 6 16a9 9 0 0 1 18-3 9 9 0 0 1 18 3c0 6-4 14-18 24z" />
+      {:else}
+        <path d="m24 6 5.2 11.2 12.2 1.4-9 8.4 2.4 12L24 33l-10.8 6 2.4-12-9-8.4 12.2-1.4z" />
+      {/if}
+    </svg>
   {/if}
   {#if label && !imgUrl}
     <span style="background: var(--k-paper); padding: 2px 6px; border: 1px solid var(--k-rule); border-radius: 4px;">{label}</span>

@@ -215,6 +215,11 @@ async function main(): Promise<void> {
     price: 10, images: [] as unknown[], delivery: 'abholung', sellerId, status: 'available', moderationStatus: 'approved',
     views: 30, savedBy: [] as string[], createdAt: daysAgo(3), updatedAt: daysAgo(3), lastBumpedAt: daysAgo(3), ...extra,
   });
+  // A service: priceUnit instead of condition + delivery, a service category, photo optional.
+  const service = (sellerId: string, title: string, description: string, category: string, extra: Record<string, unknown> = {}) => {
+    const { condition: _c, delivery: _d, ...rest } = listing(sellerId, title, description, category, { listingType: 'service' });
+    return { ...rest, ...extra };
+  };
   const lReported = listing(S.marek, 'Rennrad, Rahmen 56', 'Gut erhaltenes Rennrad, neue Reifen. Probefahrt ist möglich.', 'fahrrad', { price: 180, condition: 'very-good', moderationStatus: 'pending', isUserReported: true, createdAt: daysAgo(1), lastBumpedAt: daysAgo(1) });
   const lWarned = listing(S.tobias, 'Alter Holzstuhl, Lack blättert', 'Stuhl hat Gebrauchsspuren, Lack blättert an der Lehne. Deshalb günstig.', 'moebel', { price: 8, condition: 'fair', hasWarningLabel: true, warningText: 'Zustand laut Anbieter deutlich gebraucht.' });
   const listings = [
@@ -225,6 +230,8 @@ async function main(): Promise<void> {
     // Sold by the demo MEMBER: the public browse hides sold listings, only the seller's own
     // profile/market view still shows it — so it is the demo member who must own it.
     listing(S.member, 'Espressokocher, 6 Tassen', 'Italienischer Klassiker, funktioniert einwandfrei. Inzwischen verkauft.', 'sonstiges', { price: 15, status: 'sold', createdAt: daysAgo(10), lastBumpedAt: daysAgo(10) }),
+    service(S.nour, 'Mathe-Nachhilfe für die Mittelstufe', 'Ich helfe bei Mathe bis Klasse 10, gern bei dir zu Hause im Kiez oder in der Bibliothek. Erstes Kennenlernen ist kostenlos.', 'nachhilfe', { priceUnit: 'stunde', price: 15, createdAt: daysAgo(2), lastBumpedAt: daysAgo(2) }),
+    service(S.tobias, 'Fahrrad-Reparatur im Hof', 'Platten flicken, Bremsen und Schaltung einstellen. Werkzeug ist da, Ersatzteile nach Bedarf. Sag kurz Bescheid, was kaputt ist.', 'reparatur', { priceUnit: 'absprache', price: 0, createdAt: daysAgo(4), lastBumpedAt: daysAgo(4) }),
     lWarned,
     lReported,
   ];

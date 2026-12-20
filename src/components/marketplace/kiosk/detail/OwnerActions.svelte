@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Listing } from '../../../../types/listing';
   import { t, locale, tStr } from '../../../../lib/kiosk-i18n';
+  import { isService } from '../../../../lib/marketplace/kinds';
   import PendingLockBanner from './PendingLockBanner.svelte';
 
   let {
@@ -73,6 +74,9 @@
   // which states block edit. Currently: pending / reserved / sold.
   // `pending` is already short-circuited above (PendingLockBanner replaces
   // the grid), so canEdit only has to filter reserved/sold here.
+  // A service is only on offer or ended: no reservation.
+  const service = $derived(isService(listing.listingType));
+
   const canEdit = $derived(
     listing.status !== 'reserved' && listing.status !== 'sold',
   );
@@ -80,12 +84,12 @@
     listing.status === 'reserved'
       ? $t['market.owner.edit.blockedReserved']
       : listing.status === 'sold'
-      ? $t['market.owner.edit.blockedSold']
+      ? (service ? $t['market.owner.edit.blockedEnded'] : $t['market.owner.edit.blockedSold'])
       : undefined,
   );
 
   const showReserveToggle = $derived(
-    listing.status === 'available' || listing.status === 'reserved',
+    !service && (listing.status === 'available' || listing.status === 'reserved'),
   );
 
   const showSoldButton = $derived(
@@ -218,7 +222,7 @@
           class="owner-btn owner-btn--outline"
           onclick={() => handleStatusChange('sold')}
           disabled={busy}
-        >{$t['market.owner.markSold']}</button>
+        >{service ? $t['market.owner.markEnded'] : $t['market.owner.markSold']}</button>
       {/if}
 
       <!-- Verkauft rückgängig: sold→available un-mark. Without this a sold
@@ -229,7 +233,7 @@
           class="owner-btn owner-btn--outline"
           onclick={() => handleStatusChange('available')}
           disabled={busy}
-        >{$t['market.owner.clearSold']}</button>
+        >{service ? $t['market.owner.clearEnded'] : $t['market.owner.clearSold']}</button>
       {/if}
 
     </div>

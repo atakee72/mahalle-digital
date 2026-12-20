@@ -3,7 +3,8 @@
 
   type StrapKind =
     | 'gratis' | 'tausch' | 'bump' | 'altpapier' | 'altbestand'
-    | 'pruefung' | 'bildAbgelehnt' | 'reserviert' | 'verkauft' | 'entwurf';
+    | 'pruefung' | 'bildAbgelehnt' | 'reserviert' | 'verkauft' | 'entwurf'
+    | 'service' | 'beendet';
 
   let { kind, small = false }: { kind: StrapKind; small?: boolean } = $props();
 
@@ -20,6 +21,8 @@
     reserviert:    'kiosk-strap--reserviert',
     verkauft:      'kiosk-strap--verkauft kiosk-strap--struck kiosk-strap--faded',
     entwurf:       'kiosk-strap--entwurf kiosk-strap--outline',
+    service:       'kiosk-strap--service',
+    beendet:       'kiosk-strap--verkauft kiosk-strap--struck kiosk-strap--faded',
   }[kind]);
 </script>
 

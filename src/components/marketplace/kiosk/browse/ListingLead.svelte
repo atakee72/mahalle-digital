@@ -5,10 +5,12 @@
   import { formatRelativeTime } from '../../../../lib/marketplaceFormat';
   import { optimizeCloudinary } from '../../../../utils/cloudinary';
   import type { Listing } from '../../../../types/listing';
+  import { isService } from '../../../../lib/marketplace/kinds';
 
   import CategoryChip from '../primitives/CategoryChip.svelte';
   import DeliveryPill from '../primitives/DeliveryPill.svelte';
   import PriceTag from '../primitives/PriceTag.svelte';
+  import MarketStrap from '../primitives/MarketStrap.svelte';
   import ListingImagePlaceholder from '../primitives/ListingImagePlaceholder.svelte';
   import KioskAvatar from '../../../forum/kiosk/KioskAvatar.svelte';
 
@@ -56,6 +58,8 @@
     $locale === 'de' ? relTime + ' eingestellt' : relTime
   );
 
+  const service = $derived(isService(listing?.listingType));
+
   const photoWord = $derived($locale === 'de' ? 'Fotos' : 'photos');
 </script>
 
@@ -89,12 +93,25 @@
 
     <!-- Image side -->
     <div class="market-lead-img">
-      <ListingImagePlaceholder
-        lead={true}
-        category={listing.category}
-        src={listing.images?.[0] ?? null}
-        alt={listing.title}
-      />
+      <div style="position: relative;">
+        <ListingImagePlaceholder
+          lead={true}
+          category={listing.category}
+          src={listing.images?.[0] ?? null}
+          alt={listing.title}
+        />
+        {#if service}
+          <!-- The lead has no strap stack for items; a service wears its kind strap (and „beendet" once ended). -->
+          <div
+            style="position: absolute; top: 14px; left: 14px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; z-index: 1;"
+          >
+            <MarketStrap kind="service" small={true} />
+            {#if listing.status === 'sold'}
+              <MarketStrap kind="beendet" small={true} />
+            {/if}
+          </div>
+        {/if}
+      </div>
 
       <!-- 5-thumb strip + photo count -->
       <div style="display: flex; gap: 4px; margin-top: 8px; align-items: center;">
@@ -167,7 +184,9 @@
         "
       >
         <PriceTag {listing} size="lg" />
-        <DeliveryPill kind={listing.delivery} />
+        {#if listing.delivery && !service}
+          <DeliveryPill kind={listing.delivery} />
+        {/if}
       </div>
 
       <!-- Seller mini-strip -->

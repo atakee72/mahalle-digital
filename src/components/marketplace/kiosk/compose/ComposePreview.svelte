@@ -12,9 +12,8 @@
   import ListingCard from '../browse/ListingCard.svelte';
 
   import {
-    RAIL_TO_API, servicePriceLabel, type RailKind, type PriceUnit,
+    RAIL_TO_API, type RailKind, type PriceUnit,
   } from '../../../../lib/marketplace/kinds';
-  import CategoryChip from '../primitives/CategoryChip.svelte';
 
   let {
     formState,
@@ -63,18 +62,6 @@
   });
 
   const isService = $derived(formState.kind === 'dienste');
-
-  // Until the shared card primitives know a service (price line), a service
-  // previews as a plain card of its own: title, category, price in words.
-  const serviceLine = $derived.by(() => {
-    const p = servicePriceLabel({ price: formState.price, priceUnit: formState.priceUnit });
-    if (!formState.priceUnit) return '';
-    if (p.kind === 'absprache') return $t['market.price.absprache'];
-    if (p.kind === 'kostenlos') return $t['market.price.kostenlos'];
-    return p.kind === 'stunde'
-      ? `${p.amount} € ${$t['market.price.unit.stunde']}`
-      : `${p.amount} € ${$t['market.price.unit.pauschal']}`;
-  });
 
   // Checklist items — derived from formState
   const checklist = $derived(isService ? [
@@ -233,41 +220,7 @@
 
     <!-- ListingCard (non-interactive) -->
     <div style="pointer-events: none;">
-      {#if isService}
-        <div
-          style="
-            background: var(--k-paper-warm);
-            border: var(--k-border-ink);
-            border-radius: var(--k-radius-md);
-            padding: 14px;
-            display: flex; flex-direction: column; gap: 8px;
-          "
-        >
-          <div><CategoryChip id={virtualListing.category} mini={true} /></div>
-          <h3
-            style="
-              margin: 0;
-              font-family: var(--k-font-display);
-              font-size: 16px;
-              font-weight: 700;
-              color: var(--k-ink);
-              overflow-wrap: anywhere;
-            "
-          >{virtualListing.title}</h3>
-          {#if serviceLine}
-            <div
-              style="
-                font-family: var(--k-font-serif);
-                font-style: italic;
-                font-size: 20px;
-                color: var(--k-ink);
-              "
-            >{serviceLine}</div>
-          {/if}
-        </div>
-      {:else}
-        <ListingCard listing={virtualListing} />
-      {/if}
+      <ListingCard listing={virtualListing} />
     </div>
 
     <!-- Publishing overlay -->

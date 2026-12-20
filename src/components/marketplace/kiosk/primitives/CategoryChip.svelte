@@ -1,10 +1,9 @@
 <script lang="ts">
   import { t } from '../../../../lib/kiosk-i18n';
   import { resolveCategory } from '../../../../lib/marketplaceResolvers';
+  import type { ALL_CATEGORY_KEYS } from '../../../../lib/marketplace/kinds';
 
-  type CatKey =
-    | 'moebel' | 'garten' | 'werkzeug' | 'kleidung' | 'medien' | 'elektronik'
-    | 'fahrrad' | 'pflanze' | 'kinder' | 'spielzeug' | 'handgemacht' | 'sport' | 'sonstiges';
+  type CatKey = (typeof ALL_CATEGORY_KEYS)[number];
 
   let { id, active = false, mini = false }:
     { id: string | null | undefined; active?: boolean; mini?: boolean } = $props();

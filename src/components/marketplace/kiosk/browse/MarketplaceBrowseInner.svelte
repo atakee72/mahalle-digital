@@ -23,6 +23,7 @@
     API_TO_RAIL as SHARED_API_TO_RAIL,
     type RailKind,
     type ListingTypeKey,
+    isService,
   } from '../../../../lib/marketplace/kinds';
   import { showToast, showSuccess, showError, confirmAction } from '../../../../utils/toast';
 
@@ -272,6 +273,14 @@
     void refetch();
   }
 
+  // Items and services have different category sets: crossing that line clears
+  // the category in the SAME update, so the URL is written once.
+  function handleKindChange(k: string) {
+    const next = RAIL_TO_API[k as RailKind] ?? 'all';
+    const crosses = isService(next) !== isService(filters.kind);
+    updateFilters(crosses ? { kind: next, category: undefined } : { kind: next });
+  }
+
   function goToPage(page: number) {
     filters = { ...filters, offset: page * PAGE_SIZE };
     writeFiltersToUrl(filters);
@@ -379,7 +388,7 @@
   searchQuery={filters.search ?? ''}
   activeView={filters.view ?? null}
   isAuthenticated={currentUserId !== null}
-  onKindChange={(k) => updateFilters({ kind: RAIL_TO_API[k as RailKind] ?? 'all' })}
+  onKindChange={handleKindChange}
   onCatChange={(c) => updateFilters({ category: c ?? undefined })}
   onSearchChange={(q) => updateFilters({ search: q })}
   onViewChange={(v) => updateFilters({ view: v as 'mine' | 'saved' | null })}
