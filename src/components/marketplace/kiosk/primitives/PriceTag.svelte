@@ -21,10 +21,12 @@
   const svc = $derived(isService(listing.listingType) ? servicePriceLabel(listing) : null);
 </script>
 
-{#if svc}
+{#if svc && !listing.priceUnit}
+  <!-- a service whose pricing is not chosen yet (compose preview): no price line -->
+{:else if svc}
   {#if svc.kind === 'absprache' || svc.kind === 'kostenlos'}
     <div style="display:flex; align-items:baseline; gap:6px;">
-      <span style="font-family: var(--k-font-display); font-size: {sz.suffix}px; font-weight: 600; color: var(--k-ink-soft); letter-spacing: 0.02em;">
+      <span style="font-family: var(--k-font-serif); font-style: italic; font-size: {sz.num * 0.72}px; font-weight: 400; color: var(--k-ink); letter-spacing: -0.01em; line-height: 1.1;">
         {svc.kind === 'absprache' ? $t['market.price.absprache'] : $t['market.price.kostenlos']}
       </span>
     </div>

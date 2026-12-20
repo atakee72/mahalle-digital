@@ -66,6 +66,8 @@ export const POST: APIRoute = async ({ request, params }) => {
         images_required: 'at least one image',
         delivery_required: 'delivery method',
         price_required: 'price',
+        price_unit_required: 'pricing (per hour, flat or by arrangement)',
+        category_kind_mismatch: 'category',
       };
       const missing: string[] = [];
       if (!draft.title) missing.push('title');

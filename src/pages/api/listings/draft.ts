@@ -70,6 +70,9 @@ export const POST: APIRoute = async ({ request }) => {
 
       // A draft that changed its kind must not keep the fields of the old kind.
       const normalised = normaliseForKind({ ...existing, ...setFields });
+      // The form sends no price when the field is empty: a stored price must not survive that
+      // (a draft switched from a service at 20 € to "verkaufen" would publish at 20 €).
+      if (price === undefined && !('price' in normalised.set) && existing.price) normalised.unset.push('price');
       for (const key of normalised.unset) delete setFields[key];
       Object.assign(setFields, normalised.set);
 

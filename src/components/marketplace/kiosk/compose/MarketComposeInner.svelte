@@ -15,7 +15,7 @@
 
   import {
     RAIL_TO_API, API_TO_RAIL, ITEM_CATEGORY_KEYS, SERVICE_CATEGORY_KEYS, PRICE_UNITS,
-    checkListingShape, type RailKind, type PriceUnit,
+    checkListingShape, categoryFitsKind, type RailKind, type PriceUnit,
   } from '../../../../lib/marketplace/kinds';
   import KindPicker from './KindPicker.svelte';
   import ImageSlots from './ImageSlots.svelte';
@@ -44,7 +44,11 @@
     initialListing?.listingType ? API_TO_RAIL[initialListing.listingType] : null
   );
   // svelte-ignore state_referenced_locally
-  let category = $state<string | null>(initialListing?.category ?? null);
+  let category = $state<string | null>(
+    initialListing?.category && categoryFitsKind(initialListing.listingType, initialListing.category)
+      ? initialListing.category
+      : null
+  );
   // svelte-ignore state_referenced_locally
   let title = $state(initialListing?.title ?? '');
   // svelte-ignore state_referenced_locally
@@ -401,7 +405,7 @@
   // ── Section completion state ──────────────────────────────────────────
   const sectionDone = $derived({
     s01: !!kindRail,
-    s02: !!category,
+    s02: !!category && !!kindRail && categoryFitsKind(RAIL_TO_API[kindRail], category),
     s03: title.trim().length >= 5 && descriptionPlainText.trim().length >= 20,
     s04: isServiceKind || images.length >= 1,
     s05: isServiceKind
@@ -647,7 +651,7 @@
             type="text"
             bind:value={title}
             maxlength={120}
-            placeholder="z. B. Vintage Thonet Stuhl, kaum benutzt"
+            placeholder={kindRail === 'dienste' ? 'z. B. Mathe-Nachhilfe bis Klasse 10' : 'z. B. Vintage Thonet Stuhl, kaum benutzt'}
             style="
               width: 100%;
               box-sizing: border-box;
@@ -691,7 +695,7 @@
             bind:value={descriptionPlainText}
             maxlength={2000}
             rows={5}
-            placeholder="Beschreibe den Zustand, die Maße, den Grund des Verkaufs …"
+            placeholder={kindRail === 'dienste' ? 'Beschreibe, was du anbietest, für wen und wann du Zeit hast …' : 'Beschreibe den Zustand, die Maße, den Grund des Verkaufs …'}
             style="
               width: 100%;
               box-sizing: border-box;
@@ -896,6 +900,7 @@
               <input
                 type="number"
                 min="0"
+                max="100000"
                 step="0.01"
                 value={price ?? ''}
                 oninput={(e) => {
@@ -948,6 +953,7 @@
               <input
                 type="number"
                 min="0"
+                max="100000"
                 step="0.01"
                 value={price ?? ''}
                 oninput={(e) => {
@@ -986,6 +992,7 @@
               <input
                 type="number"
                 min="0"
+                max="100000"
                 step="0.01"
                 value={originalPrice ?? ''}
                 oninput={(e) => {

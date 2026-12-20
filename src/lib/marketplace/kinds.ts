@@ -72,7 +72,7 @@ export function categoryFitsKind(type: unknown, category: unknown): boolean {
 
 export function listingSpamContext(type: unknown): string {
   return isService(type)
-    ? 'neighborhood service offer on a community marketplace (paid offers by neighbours and by local businesses are allowed here and are not advertising by themselves)'
+    ? 'neighborhood service offer on a community marketplace. A neighbour or a LOCAL business offering its own service in person (paid or free) is legitimate. Still classify as ad_promotional: non-local or online businesses, franchise or chain ads, affiliate, referral or app links, generic product sales; and as scam: work-from-home or earn-money offers, loans, crypto or investment, recruiting or MLM, requests for upfront payment or personal data'
     : 'neighborhood marketplace listing';
 }
 
@@ -166,6 +166,8 @@ export function normaliseForKind(l: ListingShapeInput): {
     for (const k of keys) if (has(l[k])) unset.push(k);
   };
   const type = l.listingType;
+  // A category of the other kind cannot stay (an item category on a service or the reverse).
+  if (has(l.category) && !categoryFitsKind(type, l.category)) unset.push('category');
   if (isService(type)) {
     drop('delivery', 'condition', 'specs', 'exchangeFor', 'originalPrice');
     if (l.priceUnit === 'absprache') set.price = 0;

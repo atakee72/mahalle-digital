@@ -139,3 +139,21 @@ test('normaliseForKind: gift and exchange zero the price and drop originalPrice'
   assert.deepEqual(ex.set, { price: 0 });
   assert.deepEqual(ex.unset, ['originalPrice']);
 });
+
+test('normaliseForKind: a category of the other kind is dropped, a fitting one stays', () => {
+  const a = normaliseForKind({ listingType: 'service', category: 'moebel', priceUnit: 'absprache' });
+  assert.ok(a.unset.includes('category'));
+  const b = normaliseForKind({ listingType: 'sell', category: 'nachhilfe', price: 5 });
+  assert.ok(b.unset.includes('category'));
+  const c = normaliseForKind({ listingType: 'service', category: 'nachhilfe', priceUnit: 'absprache' });
+  assert.ok(!c.unset.includes('category'));
+  const d = normaliseForKind({ listingType: 'sell', category: '', price: 5 });
+  assert.ok(!d.unset.includes('category'));
+});
+
+test('listingSpamContext: a service keeps the ad and scam classes named', () => {
+  const s = listingSpamContext('service');
+  assert.match(s, /ad_promotional/);
+  assert.match(s, /scam/);
+  assert.equal(listingSpamContext('sell'), 'neighborhood marketplace listing');
+});

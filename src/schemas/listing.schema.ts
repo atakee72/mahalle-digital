@@ -156,7 +156,6 @@ export const ListingUpdateSchema = z.object({
     .array(z.string().url('Each image must be a valid URL'))
     .max(5, 'Maximum 5 images allowed')
     .optional(),
-  status: ListingStatusSchema.optional(),
   delivery: DeliverySchema.optional(),
   specs: SpecsSchema,
 }).superRefine((data, ctx) => {
