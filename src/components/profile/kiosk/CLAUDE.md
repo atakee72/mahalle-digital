@@ -6,6 +6,8 @@ relevant when working on `src/lib/profile/*` and `src/pages/api/profile/*` /
 `src/pages/api/users/{update,profiles}.ts` — read this file directly when
 touching those server-side pieces from outside this directory.
 
+> **2026-12-21 (`10214cba`):** an activity row for a service listing reads „Anzeige · Service" and never prints a price (`PActivityRow.svelte`, checked before the price branch). Rules: `src/components/marketplace/kiosk/CLAUDE.md` → „Service listings (2026-12-21)".
+
 **Scope**: Plan A = own profile (`/profile`, logged-in user viewing/editing
 their own Meldebogen). Plan B = public profile (`/nachbarn/[handle]`),
 konto-change flows (e-mail, password), Steckbrief/motto, and account

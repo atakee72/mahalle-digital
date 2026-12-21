@@ -5,6 +5,8 @@ Code: `src/lib/newsletter/*`, `src/pages/api/cron/kiez-brief.ts`, `src/pages/api
 `src/pages/newsletter/abmelden.astro`, `src/pages/api/admin/kiez-brief/preview.ts`,
 `.github/workflows/kiez-brief.yml`. Design: `docs/superpowers/specs/2026-10-03-kiez-brief-newsletter-design.md`.
 
+> **2026-12-21 (`10214cba`):** service listings (the marketplace's fourth kind) are kept OUT of the issue: the listings query in `kiezBriefStore.ts` carries `listingType: { $ne: 'service' }` (pinned by a test). Putting them in is a second step, on the owner's word. Rules: `src/components/marketplace/kiosk/CLAUDE.md` → „Service listings (2026-12-21)".
+
 ## Before the first Sunday
 
 1. **Repo secret present:** `gh secret list` must show `CRON_SECRET` (same value as the Vercel env; it is there).

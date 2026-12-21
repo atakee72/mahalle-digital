@@ -2,6 +2,8 @@
 
 Moved verbatim from the root `CLAUDE.md` on 2026-11-16, when that file was slimmed; the root keeps a short version and points here. Add new notes on this topic HERE and keep the root's short version true. A „see X above/below" or a quoted section name in this text may point to another file now — the map is in `docs/reference/README.md`.
 
+> **2026-12-21 (`debf396c`):** a service listing is spam-checked with its own context text (`listingSpamContext()` in `src/lib/marketplace/kinds.ts`): a neighbour or a LOCAL business offering its own service, paid or free, is legitimate; non-local or chain ads, affiliate links and earn-money, loan, crypto or recruiting offers stay `ad_promotional` or `scam`. Without it the prompt's own rule („business promotions") held every paid offer in the queue. A member's paid offer („20 € / Std.") passed as approved on the local build. Rules: `src/components/marketplace/kiosk/CLAUDE.md` → „Service listings (2026-12-21)".
+
 ### Content Moderation
 - **AI moderation**: OpenAI `omni-moderation-latest` scans all content types (topics, comments, events, announcements, recommendations, marketplace listings) on submission
 - **GPT content check**: `checkSpamWithGPT()` runs in parallel with `moderateText()` on all content types — catches spam, ads, scams, **hate speech**, and **harassment** that the safety scan misses. `irrelevant_nonsense` classification is treated as legitimate (too many false positives on short/casual content like "nice", "Çok iyi!"). `hate_speech` and `harassment` are flagged as urgent.

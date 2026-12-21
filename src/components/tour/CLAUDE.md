@@ -4,6 +4,8 @@ Loaded lazily when working in `src/components/tour/`. Spans `src/lib/tour/*`
 (engine-adjacent, dependency-pure state) and `src/pages/api/profile/tour.ts`
 (server persistence) — read those directly when working on those pieces.
 
+> **2026-12-21 (`10214cba`):** the first Marktplatz stop (`tour.markt.s1.body`, both languages) now says the market knows four kinds (service listings); no stop was added, the rhythm 7·6·5·5·3·3·3 stands. Rules: `src/components/marketplace/kiosk/CLAUDE.md` → „Service listings (2026-12-21)".
+
 ## Engine contract (`TourController.svelte`, five non-negotiable duties)
 
 1. **Wait for hydration before measuring an anchor** — `waitForAnchor()` polls

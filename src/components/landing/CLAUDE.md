@@ -2,6 +2,8 @@
 
 Moved verbatim from the root `CLAUDE.md` on 2026-11-16, when that file was slimmed; the root keeps a short version and points here. Add new notes on this topic HERE and keep the root's short version true. A „see X above/below" or a quoted section name in this text may point to another file now — the map is in `docs/reference/README.md`.
 
+> **2026-12-21 (`10214cba`):** the marketplace has a fourth kind, service listings. The frames show items only: the listings query in `src/lib/landing.ts` carries `listingType: { $ne: 'service' }` — keep it. The market COUNT on the page includes services. Rules: `src/components/marketplace/kiosk/CLAUDE.md` → „Service listings (2026-12-21)".
+
 ## Project Overview
 Mahalle - A Fullstack Community Web App for Local Neighborhoods. The name means "neighborhood" in Turkish and sounds like "meine Halle" (my hall) in German, reflecting the multicultural community it serves.
 
