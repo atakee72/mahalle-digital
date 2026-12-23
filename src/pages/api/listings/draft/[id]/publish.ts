@@ -8,6 +8,7 @@ import type { FlaggedContent } from '../../../../../types';
 import { isValidObjectId } from '../../../../../schemas/validation.utils';
 import { moderatePost, checkSpamWithGPT, checkImagesWithGPT, createFlaggedContentRecord, mergeModerationResults } from '../../../../../lib/moderation';
 import { requireMemberSession } from '../../../../../lib/auth';
+import { listingRowBody } from '../../../../../lib/moderation/queueRowContent';
 import { checkListingShape, listingSpamContext, normaliseForKind } from '../../../../../lib/marketplace/kinds';
 import { alertContentNew, alertModerationFlagged } from '../../../../../lib/adminAlerts';
 
@@ -141,7 +142,7 @@ export const POST: APIRoute = async ({ request, params }) => {
         name: session.user.name || undefined,
         email: session.user.email || undefined
       };
-      const contentInfo = { title: draft.title, body: draft.descriptionPlainText, imageUrls: draft.images };
+      const contentInfo = { title: draft.title, body: listingRowBody(draft.description, draft.descriptionPlainText), imageUrls: draft.images };
       const flaggedRecord = createFlaggedContentRecord('marketplace', contentInfo, authorInfo, mergedResult);
       flaggedRecord.contentId = id;
       await flaggedCollection.insertOne(flaggedRecord as FlaggedContent);

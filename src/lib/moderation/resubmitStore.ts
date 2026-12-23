@@ -68,7 +68,7 @@ export async function insertResubmissionRow(
   p: {
     contentType: ModeratedContentType;
     contentId: string;
-    content: { title?: string; body?: string; tags?: string[]; imageUrls?: string[] };
+    content: { title?: string; body?: string; tags?: string[]; imageUrls?: string[]; eventInfo?: FlaggedContent['eventInfo'] };
     author: { id: string; name?: string | null; email?: string | null };
     aiResult: ModerationResult | null;
   }

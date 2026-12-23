@@ -12,6 +12,7 @@ import { requireMemberSession } from '../../../../lib/auth';
 import { checkListingShape, shapeIssueField, listingSpamContext, isService } from '../../../../lib/marketplace/kinds';
 import { alertModerationFlagged } from '../../../../lib/adminAlerts';
 import { resubmitOutcome, listingChanged } from '../../../../lib/moderation/resubmitRule';
+import { listingRowBody } from '../../../../lib/moderation/queueRowContent';
 import { resolveRejectedRows, insertResubmissionRow, readStatusFilter, EDIT_CONFLICT_BODY, closeStalePendingRows } from '../../../../lib/moderation/resubmitStore';
 
 export const PUT: APIRoute = async ({ request, params }) => {
@@ -205,7 +206,7 @@ export const PUT: APIRoute = async ({ request, params }) => {
         // Rejected listing, member's edit: pending + ONE queue row whatever the AI said.
         updateData.moderationStatus = 'pending';
         updateData.rejectionReason = null;
-        queueRow = { resubmit: true, title, plainText, images, result: mergedResult };
+        queueRow = { resubmit: true, title, plainText: listingRowBody(rendered, plainText), images, result: mergedResult };
       } else if (mergedResult) {
         updateData.moderationStatus = 'pending';
         // Re-flagged: leave hasWarningLabel + warningText alone (old warning
@@ -216,7 +217,7 @@ export const PUT: APIRoute = async ({ request, params }) => {
           updateData.rejectionReason = null;
         }
 
-        queueRow = { resubmit: false, title, plainText, images, result: mergedResult };
+        queueRow = { resubmit: false, title, plainText: listingRowBody(rendered, plainText), images, result: mergedResult };
       } else {
         updateData.moderationStatus = 'approved';
         // Clean re-moderation. isUserReported is INTENTIONALLY not cleared in

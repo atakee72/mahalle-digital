@@ -13,6 +13,7 @@ import { moderateText, checkSpamWithGPT, checkImagesWithGPT, createFlaggedConten
 import { alertModerationFlagged } from '../../../../lib/adminAlerts';
 import { shapePostForViewer } from '../../../../lib/forum/commentLike';
 import { resubmitOutcome, postChanged } from '../../../../lib/moderation/resubmitRule';
+import { rowImageUrls } from '../../../../lib/moderation/queueRowContent';
 import { resolveRejectedRows, insertResubmissionRow, readStatusFilter, EDIT_CONFLICT_BODY, closeStalePendingRows } from '../../../../lib/moderation/resubmitStore';
 
 export const PUT: APIRoute = async ({ request, params }) => {
@@ -181,7 +182,7 @@ export const PUT: APIRoute = async ({ request, params }) => {
         resubmitResult = await insertResubmissionRow(db, {
           contentType: 'announcement',
           contentId: announcementId,
-          content: { title: title ?? existingAnnouncement.title, body: cleanBody ?? existingAnnouncement.body, tags },
+          content: { title: title ?? existingAnnouncement.title, body: cleanBody ?? existingAnnouncement.body, tags, imageUrls: rowImageUrls(images) },
           author: { id: userId, name: session.user.name, email: session.user.email },
           aiResult: mergedModerationResult
         });
@@ -204,7 +205,7 @@ export const PUT: APIRoute = async ({ request, params }) => {
     if (mergedModerationResult && outcome !== 'resubmit') {
       const flaggedRecord = createFlaggedContentRecord(
         'announcement',
-        { title, body: cleanBody ?? existingAnnouncement.body, tags },
+        { title, body: cleanBody ?? existingAnnouncement.body, tags, imageUrls: rowImageUrls(images) },
         { id: userId, name: session.user.name || undefined, email: session.user.email || undefined },
         mergedModerationResult
       );

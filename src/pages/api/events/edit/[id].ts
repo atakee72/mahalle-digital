@@ -18,6 +18,7 @@ import { moveChange, originalStart, mergeChange } from '../../../../lib/calendar
 import { normalizeSecondCategory } from '../../../../lib/calendar/categories';
 import { tellAboutMove, sendOwedMoveNotice } from '../../../../lib/calendar/eventMoveNotify';
 import { resubmitOutcome, eventChanged } from '../../../../lib/moderation/resubmitRule';
+import { eventRowInfo } from '../../../../lib/moderation/queueRowContent';
 import { resolveRejectedRows, insertResubmissionRow, readStatusFilter, EDIT_CONFLICT_BODY, closeStalePendingRows } from '../../../../lib/moderation/resubmitStore';
 
 export const PUT: APIRoute = async ({ request, params }) => {
@@ -243,7 +244,7 @@ export const PUT: APIRoute = async ({ request, params }) => {
         resubmitResult = await insertResubmissionRow(db, {
           contentType: 'event',
           contentId: eventId,
-          content: { title: nextTitle, body: nextBody, tags: nextTags },
+          content: { title: nextTitle, body: nextBody, tags: nextTags, eventInfo: eventRowInfo(updateResult) },
           author: { id: userId, name: session.user.name, email: session.user.email },
           aiResult: mergedResult
         });
@@ -270,7 +271,7 @@ export const PUT: APIRoute = async ({ request, params }) => {
       const flaggedCollection = db.collection<FlaggedContent>('flaggedContent');
       const flaggedRecord = createFlaggedContentRecord(
         'event',
-        { title: nextTitle, body: nextBody, tags: nextTags },
+        { title: nextTitle, body: nextBody, tags: nextTags, eventInfo: eventRowInfo(updateResult) },
         {
           id: userId,
           name: session.user.name || undefined,

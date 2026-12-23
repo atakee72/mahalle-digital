@@ -102,6 +102,8 @@ export interface FlaggedItem {
   body?: string;
   tags?: string[];
   imageUrls?: string[];
+  /** event rows: where and when (dates arrive as ISO strings) */
+  eventInfo?: { location?: string; startDate?: string; endDate?: string; allDay?: boolean };
   sourceUrl?: string; // For news items: link to original article
 
   // Author info (content author)
@@ -267,4 +269,27 @@ export function computeBulkDeltas(items: FlaggedItem[]): BulkDeltaRow[] {
   }
 
   return rows;
+}
+
+/**
+ * Event row: „Ort · 24.12.2026, 18:00 – 20:00" for the queue cards (Europe/Berlin; an all-day
+ * event prints dates only). Empty string when the row carries nothing (rows before 2026-12-21).
+ */
+export function eventInfoLine(info: FlaggedItem['eventInfo'], locale: string): string {
+  if (!info) return '';
+  const loc = locale === 'de' ? 'de-DE' : 'en-GB';
+  const fmt = (iso: string | undefined, withTime: boolean): string => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleString(loc, {
+      timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric',
+      ...(withTime ? { hour: '2-digit', minute: '2-digit' } : {}),
+    });
+  };
+  const withTime = info.allDay !== true;
+  const start = fmt(info.startDate, withTime);
+  const end = fmt(info.endDate, withTime);
+  const when = start && end && end !== start ? `${start} – ${end}` : start || end;
+  return [info.location, when].filter(Boolean).join(' · ');
 }

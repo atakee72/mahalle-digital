@@ -9,6 +9,7 @@ import { EventCreateSchema } from '../../../schemas/forum.schema';
 import { parseRequestBody } from '../../../schemas/validation.utils';
 import { moderateText, checkSpamWithGPT, createFlaggedContentRecord, mergeModerationResults } from '../../../lib/moderation';
 import { requireMemberSession } from '../../../lib/auth';
+import { eventRowInfo } from '../../../lib/moderation/queueRowContent';
 import { normalizeSecondCategory } from '../../../lib/calendar/categories';
 import { alertContentNew, alertModerationFlagged } from '../../../lib/adminAlerts';
 
@@ -95,7 +96,7 @@ export const POST: APIRoute = async ({ request }) => {
       const flaggedCollection = db.collection<FlaggedContent>('flaggedContent');
       const flaggedRecord = createFlaggedContentRecord(
         'event',
-        { title, body, tags },
+        { title, body, tags, eventInfo: eventRowInfo(newEvent) },
         {
           id: userId,
           name: session.user.name || undefined,

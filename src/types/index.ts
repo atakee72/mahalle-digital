@@ -310,6 +310,8 @@ export interface FlaggedContent {
   body?: string;
   tags?: string[];
   imageUrls?: string[];
+  /** event rows: where and when (2026-12-21, src/lib/moderation/queueRowContent.ts) */
+  eventInfo?: { location?: string; startDate?: Date; endDate?: Date; allDay?: boolean };
   sourceUrl?: string; // For news items: link to original article
 
   // Author info (content author)

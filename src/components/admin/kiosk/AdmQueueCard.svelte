@@ -21,7 +21,7 @@
    * serif-italic quoted body treatment below.
    */
   import { t, locale } from '../../../lib/kiosk-i18n';
-  import { isUrgent, type FlaggedItem } from '../../../lib/adminModeration';
+  import { isUrgent, eventInfoLine, type FlaggedItem } from '../../../lib/adminModeration';
   import { optimizeCloudinary } from '../../../utils/cloudinary';
   import AdmCheckbox from './AdmCheckbox.svelte';
   import AdmSourceStrap from './AdmSourceStrap.svelte';
@@ -55,6 +55,7 @@
   // the synthetic category of a resubmission row has no score — the afterReject chip says it
   const aiCats = $derived((item.flaggedCategories ?? []).filter((c) => c !== 'edited_after_reject'));
   const isNews = $derived(item.contentType === 'news');
+  const eventLine = $derived(eventInfoLine(item.eventInfo, $locale));
   const isComment = $derived(item.contentType === 'comment');
   const busy = $derived(!!actioningLabel);
 
@@ -106,6 +107,9 @@
           class={isComment ? 'font-instrument' : 'font-bricolage'}
           style="margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--k-ink-soft); font-style: {isComment ? 'italic' : 'normal'};"
         >{isComment ? `„${item.body}“` : item.body}</p>
+      {/if}
+      {#if eventLine}
+        <p class="font-dmmono" style="margin: 6px 0 0; font-size: 11.5px; color: var(--k-ink-soft);">{eventLine}</p>
       {/if}
       {#if item.imageUrls?.length}
         <div style="display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap;">

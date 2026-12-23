@@ -11,6 +11,7 @@ import { RecommendationCreateSchema } from '../../../schemas/forum.schema';
 import { parseRequestBody } from '../../../schemas/validation.utils';
 import { moderateText, checkSpamWithGPT, checkImagesWithGPT, createFlaggedContentRecord, mergeModerationResults } from '../../../lib/moderation';
 import { requireMemberSession } from '../../../lib/auth';
+import { rowImageUrls } from '../../../lib/moderation/queueRowContent';
 import { alertContentNew, alertModerationFlagged } from '../../../lib/adminAlerts';
 import { shapePostForViewer } from '../../../lib/forum/commentLike';
 
@@ -103,7 +104,7 @@ export const POST: APIRoute = async ({ request }) => {
       const flaggedCollection = db.collection<FlaggedContent>('flaggedContent');
       const flaggedRecord = createFlaggedContentRecord(
         'recommendation',
-        { title, body: cleanBody, tags },
+        { title, body: cleanBody, tags, imageUrls: rowImageUrls(images) },
         {
           id: userId,
           name: session.user.name || undefined,

@@ -13,6 +13,7 @@ import { requireMemberSession } from '../../../../lib/auth';
 import { alertModerationFlagged } from '../../../../lib/adminAlerts';
 import { shapePostForViewer } from '../../../../lib/forum/commentLike';
 import { resubmitOutcome, postChanged } from '../../../../lib/moderation/resubmitRule';
+import { rowImageUrls } from '../../../../lib/moderation/queueRowContent';
 import { resolveRejectedRows, insertResubmissionRow, readStatusFilter, EDIT_CONFLICT_BODY, closeStalePendingRows } from '../../../../lib/moderation/resubmitStore';
 
 export const PUT: APIRoute = async ({ request, params }) => {
@@ -202,7 +203,7 @@ export const PUT: APIRoute = async ({ request, params }) => {
         resubmitResult = await insertResubmissionRow(db, {
           contentType: 'topic',
           contentId: topicId,
-          content: { title, body: cleanBody, tags },
+          content: { title, body: cleanBody, tags, imageUrls: rowImageUrls(images) },
           author: { id: userId, name: session.user.name, email: session.user.email },
           aiResult: mergedModerationResult
         });
@@ -227,7 +228,7 @@ export const PUT: APIRoute = async ({ request, params }) => {
       const flaggedCollection = db.collection<FlaggedContent>('flaggedContent');
       const flaggedRecord = createFlaggedContentRecord(
         'topic',
-        { title, body: cleanBody, tags },
+        { title, body: cleanBody, tags, imageUrls: rowImageUrls(images) },
         {
           id: userId,
           name: session.user.name || undefined,

@@ -729,7 +729,7 @@ export async function moderatePost(
  */
 export function createFlaggedContentRecord(
   contentType: ModeratedContentType,
-  content: { title?: string; body?: string; tags?: string[]; imageUrls?: string[] },
+  content: { title?: string; body?: string; tags?: string[]; imageUrls?: string[]; eventInfo?: FlaggedContent['eventInfo'] },
   author: { id: string; name?: string; email?: string },
   moderationResult: ModerationResult
 ): Omit<FlaggedContent, '_id'> {
@@ -740,6 +740,7 @@ export function createFlaggedContentRecord(
     body: content.body,
     tags: content.tags,
     imageUrls: content.imageUrls,
+    ...(content.eventInfo ? { eventInfo: content.eventInfo } : {}),
     authorId: author.id,
     authorName: author.name,
     authorEmail: author.email,

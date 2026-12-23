@@ -26,7 +26,7 @@
    * parent removes the item post-success.
    */
   import { t, locale } from '../../../lib/kiosk-i18n';
-  import { isUrgent, type FlaggedItem } from '../../../lib/adminModeration';
+  import { isUrgent, eventInfoLine, type FlaggedItem } from '../../../lib/adminModeration';
   import AdmSourceStrap from './AdmSourceStrap.svelte';
   import AdmTypeChip from './AdmTypeChip.svelte';
   import AdmStrikeDots from './AdmStrikeDots.svelte';
@@ -53,6 +53,7 @@
   // the synthetic category of a resubmission row has no score — the afterReject chip says it
   const aiCats = $derived((item.flaggedCategories ?? []).filter((c) => c !== 'edited_after_reject'));
   const isComment = $derived(item.contentType === 'comment');
+  const eventLine = $derived(eventInfoLine(item.eventInfo, $locale));
   const busy = $derived(!!actioningLabel);
 
   function formatTime(iso: string): string {
@@ -98,6 +99,9 @@
           class={isComment ? 'font-instrument' : 'font-bricolage'}
           style="margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--k-ink-soft); font-style: {isComment ? 'italic' : 'normal'}; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;"
         >{isComment ? `„${item.body}“` : item.body}</p>
+      {/if}
+      {#if eventLine}
+        <p class="font-dmmono" style="margin: 5px 0 0; font-size: 10.5px; color: var(--k-ink-soft);">{eventLine}</p>
       {/if}
 
       <!-- chips row: report reason (report) or flagged categories (AI) + author + strikes -->
