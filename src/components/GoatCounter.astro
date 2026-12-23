@@ -9,6 +9,11 @@
 // member profile path collapsed to /nachbarn/*), no title, an EXTERNAL referrer
 // once per visit (never a Mahalle URL), the screen width. See root CLAUDE.md →
 // „Visitor counting".
+//
+// The script is PINNED (2026-12-23): `count.v5.js` never changes and carries a
+// Subresource Integrity hash (https://www.goatcounter.com/help/countjs-versions;
+// hash recomputed here from the downloaded file). A newer version = new file name
+// + new hash, and a re-check of what `get_data` sends (v5's `s` is narrowed below).
 export interface Props {
   isAdmin?: boolean;
 }
@@ -25,7 +30,9 @@ const enabled = Boolean(endpoint) && process.env.VERCEL_ENV === 'production' && 
         data-goatcounter={endpoint}
         data-goatcounter-settings='{"no_onload": true}'
         async
-        src="https://gc.zgo.at/count.js"
+        src="https://gc.zgo.at/count.v5.js"
+        crossorigin="anonymous"
+        integrity="sha384-atnOLvQb9t+jTSipvd75X2yginT4PjVbqDdlJAmxMm+wYElFmeR6EmLP5bYeoRVQ"
       />
       <script is:inline>
         (function () {
@@ -51,6 +58,9 @@ const enabled = Boolean(endpoint) && process.env.VERCEL_ENV === 'production' && 
               g.get_data = function (v) {
                 var d = orig(v);
                 d.q = '';
+                // The pinned v5 sends [width, height, pixel ratio]; the privacy page promises
+                // the screen WIDTH only (what the unpinned count.js sends today).
+                d.s = window.screen.width;
                 return d;
               };
               g.get_data.__mh = true;
