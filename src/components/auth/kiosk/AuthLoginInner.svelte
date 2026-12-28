@@ -29,6 +29,7 @@
   let emailErr = $state<string | null>(null);
   let pwErr = $state<string | null>(null);
   let credErr = $state(false);     // generic wrong email-or-password
+  let connErr = $state(false);     // the login request itself failed (no answer) — nothing was checked
   let status = $state<'idle' | 'loading' | 'success'>('idle');
 
   // State 05 — locked out. >0 seconds remaining → danger banner + disabled form.
@@ -97,7 +98,7 @@
   async function submit(e: Event) {
     e.preventDefault();
     if (locked) return;
-    emailErr = null; pwErr = null; credErr = false;
+    emailErr = null; pwErr = null; credErr = false; connErr = false;
 
     const parsed = LoginSchema.safeParse({ email, password });
     if (!parsed.success) {
@@ -161,8 +162,10 @@
       window.location.href = postLoginTarget();
     } catch (e) {
       // signIn() throws when its own csrf fetch fails — the front door itself is down.
+      // The details were never checked here, so „wrong e-mail or password" would be untrue
+      // (2026-12-28, Sentry MAHALLE-PROD-13: a stalled connection in Safari). Reveals nothing about accounts.
       reportUnexpectedAuth('signin', null, e);
-      credErr = true;
+      connErr = true;
       status = 'idle';
     }
   }
@@ -213,6 +216,9 @@
     {/if}
     {#if credErr}
       <AuthBanner kind="danger" title={$t['auth.err.credentials']} />
+    {/if}
+    {#if connErr}
+      <AuthBanner kind="danger" title={$t['auth.err.connectionTitle']} body={$t['auth.err.connectionBody']} />
     {/if}
     {#if status === 'success'}
       <AuthBanner kind="success" title={$t['auth.login.successTitle']} body={$t['auth.login.successBody']} />
