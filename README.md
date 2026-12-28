@@ -168,7 +168,7 @@ Vercel will automatically:
 - Handle SSR pages
 - Run cron jobs defined in `vercel.json`: daily news fetch (6:00 UTC) + account-deletion pipeline (5:30 UTC)
 
-Scheduled jobs outside Vercel (GitHub Actions): air-quality logger (every 30 min, hits `/api/cron/log-air`), statistics sync (2×/year), **nightly encrypted DB backup** (`db-backup.yml` — mongodump → AES-256 → release asset in a private repo, 90-day rolling retention; see `docs/runbooks/db-backup.md`).
+Scheduled jobs outside Vercel (GitHub Actions): air-quality logger (scheduled every 30 min, GitHub starts it about 4–5 times a day; hits `/api/cron/log-air`), statistics sync (2×/year), **nightly encrypted DB backup** (`db-backup.yml` — mongodump → AES-256 → release asset in a private repo, 90-day rolling retention; see `docs/runbooks/db-backup.md`).
 
 ### Databases
 
