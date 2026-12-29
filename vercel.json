@@ -20,6 +20,13 @@
       "schedule": "0 18 * * 0"
     }
   ],
+  "schedules": {
+    "log-air": {
+      "schedule": "7,37 * * * *",
+      "path": "/api/cron/log-air",
+      "requestMethod": "GET"
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",

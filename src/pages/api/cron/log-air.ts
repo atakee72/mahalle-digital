@@ -3,9 +3,12 @@ import { connectDB } from '../../../lib/mongodb';
 import { runAirLogger } from '../../../lib/kiez/airLog';
 
 // Air-quality logger tick (Kiez-Daten novel §00 — Messwert-Logger).
-// Scheduled by GitHub Actions (.github/workflows/kiez-air-logger.yml, every
-// 30 min) — NOT vercel.json: Vercel crons here are daily-only and both slots
-// are taken. Auth is FAIL-CLOSED like process-deletions: a missing
+// Scheduled by a Vercel Schedule since 2026-12-29 (`schedules.log-air` in
+// vercel.json, every 30 min, up to 15 min late on Hobby; method GET, same
+// CRON_SECRET bearer header as the crons). Before that GitHub Actions rang it
+// (.github/workflows/kiez-air-logger.yml), but GitHub started the 30-minute
+// schedule only about 4 times a day, so most hours were never logged.
+// Auth is FAIL-CLOSED like process-deletions: a missing
 // CRON_SECRET disables the endpoint (503) rather than opening it. A missed
 // tick is harmless by design — gaps render as dashed bars, never interpolated.
 export const GET: APIRoute = async ({ request }) => {
