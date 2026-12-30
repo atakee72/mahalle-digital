@@ -558,9 +558,10 @@
         {@const endpoint = isEndpoint(cell)}
         {@const armed = isArmedAnchor(cell)}
         {@const pulsing = pulseCellKey === cell.toISOString()}
-        {@const cellEvents = sortEventsForDay(
+        {@const cellAll = sortEventsForDay(
           events.filter((ev) => eventCoversDay(ev, cell))
-        ).slice(0, 3)}
+        )}
+        {@const cellEvents = cellAll.slice(0, 3)}
         <button
           type="button"
           data-cell-date={cell.toISOString()}
@@ -599,6 +600,13 @@
                 aria-hidden="true"
               ></span>
             {/each}
+            {#if cellAll.length > 3}
+              <!-- More than three events on the day: a tiny „+" after the third dot,
+                   no number (owner, 2026-12-30). Drawn, not type: 5 px has no room for a glyph. -->
+              <svg data-more-dots class="shrink-0 w-[5px] h-[5px] text-ink" viewBox="0 0 5 5" aria-hidden="true">
+                <path d="M2.5 0v5M0 2.5h5" stroke="currentColor" stroke-width="1" fill="none" />
+              </svg>
+            {/if}
           </span>
         </button>
       {/each}
