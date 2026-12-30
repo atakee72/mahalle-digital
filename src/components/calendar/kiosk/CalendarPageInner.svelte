@@ -226,13 +226,12 @@
   // Svelte-Query v6 see the reactive queryKey change.
   const queryOpts = $derived(getDefaultCalendarQueryOptions(visibleMonth));
 
-  async function fetchEvents(): Promise<EventDoc[]> {
-    const opts = queryOpts;
+  async function fetchRange(from: Date, to: Date): Promise<EventDoc[]> {
     const params = new URLSearchParams();
-    params.set('sortBy', opts.sortBy);
-    params.set('sortOrder', opts.sortOrder);
-    params.set('dateFrom', opts.dateFrom.toISOString());
-    params.set('dateTo', opts.dateTo.toISOString());
+    params.set('sortBy', 'startDate');
+    params.set('sortOrder', 'asc');
+    params.set('dateFrom', from.toISOString());
+    params.set('dateTo', to.toISOString());
     const res = await fetch(`/api/events?${params.toString()}`, {
       credentials: 'include'
     });
@@ -240,6 +239,7 @@
     const json = await res.json();
     return (json.events ?? []) as EventDoc[];
   }
+  const fetchEvents = () => fetchRange(queryOpts.dateFrom, queryOpts.dateTo);
 
   const eventsQuery = createQuery<EventDoc[]>(() => ({
     queryKey: ['calendar', 'events', queryOpts] as readonly unknown[],
@@ -342,12 +342,29 @@
   const displayedEvents = $derived(events.filter(passesFilters));
   const gridDisplayed = $derived(gridEvents.filter(passesFilters));
 
-  // Stats — derived from current event list. `goingToday` is the
-  // total RSVPs across all events occurring today (cheap to compute).
+  // Stats — „N Termine diese Woche", „gerade live" and „kommen heute" always
+  // talk about the REAL current week, whatever month is browsed. While that
+  // week lies inside the loaded grid they are counted from it; on any other
+  // month they come from a small query of their own for the week (2026-12-30 —
+  // before, a browsed March counted 0 for a week full of events).
   const weekStart = $derived(startOfWeek(new Date(), { weekStartsOn: 1 }));
   const weekEnd = $derived(endOfWeek(new Date(), { weekStartsOn: 1 }));
+  const weekInGrid = $derived.by(() => {
+    const gridStart = startOfWeek(startOfMonth(visibleMonth), { weekStartsOn: 1 });
+    const gridEnd = endOfWeek(endOfMonth(visibleMonth), { weekStartsOn: 1 });
+    return weekStart >= gridStart && weekEnd <= gridEnd;
+  });
+  // Key under ['calendar','events'] so every invalidation of the list reaches it.
+  const weekQuery = createQuery<EventDoc[]>(() => ({
+    queryKey: ['calendar', 'events', 'week', weekStart.toISOString()] as readonly unknown[],
+    queryFn: () => fetchRange(weekStart, weekEnd),
+    enabled: !weekInGrid
+  }));
+  const statEvents = $derived(
+    (weekInGrid ? gridEvents : ((weekQuery.data ?? []) as EventDoc[])).filter(passesFilters)
+  );
   const weekEvents = $derived(
-    countEventsThisWeek(gridDisplayed, weekStart, weekEnd)
+    countEventsThisWeek(statEvents, weekStart, weekEnd)
   );
   // Range label disambiguating „diese Woche" — the stat always talks
   // about the REAL current week, even while another month is browsed.
@@ -364,11 +381,11 @@
       ? `${format(weekStart, 'MMM d', { locale: loc })}–${format(weekEnd, 'd', { locale: loc })}`
       : `${format(weekStart, 'MMM d', { locale: loc })}–${format(weekEnd, 'MMM d', { locale: loc })}`;
   });
-  const liveNow = $derived(countLiveNow(displayedEvents));
+  const liveNow = $derived(countLiveNow(statEvents));
   const goingToday = $derived.by(() => {
     const today = new Date();
     let total = 0;
-    for (const ev of displayedEvents) {
+    for (const ev of statEvents) {
       const start = ev.startDate instanceof Date ? ev.startDate : new Date(ev.startDate);
       if (
         start.getFullYear() === today.getFullYear() &&
