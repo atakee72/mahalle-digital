@@ -1,34 +1,60 @@
 /**
- * Shared default query options for the calendar list view. Used by BOTH
- * the SSR prefetch (calendar.astro → lib/eventsQuery.ts) and the client
- * CalendarContainer via useEventsQuery. The queryKey must match byte-for-byte
- * for react-query initialData to hydrate without triggering a refetch.
+ * Shared default query options for the calendar. Used by BOTH the SSR
+ * prefetch (calendar.astro → lib/eventsQuery.ts) and the client island
+ * (CalendarPageInner).
  *
  * Dependency-free (pure JS + Date) so it can be imported from both server
- * (MongoDB) and client (React) code without dragging server-only modules
- * into the browser bundle. See CLAUDE.md "Server-only modules bleeding
- * into client bundles" for the pattern.
+ * (MongoDB) and client code without dragging server-only modules into the
+ * browser bundle. See CLAUDE.md "Server-only modules bleeding into client
+ * bundles" for the pattern.
  *
- * IMPORTANT: month boundaries are computed in UTC on BOTH sides so the
- * serialized ISO strings match regardless of client timezone. The forum
- * doesn't have this problem because its default query has no Date fields;
- * the calendar defaults to the current-month window.
+ * The range is the whole VISIBLE GRID of the month (first Monday to last
+ * Sunday), not the month alone (2026-12-30): the grid shows the last days of
+ * the month before and the first days of the month after, and with a
+ * month-only range those days always looked empty.
+ *
+ * The grid days are computed in the caller's LOCAL zone (the browser's — the
+ * same zone date-fns uses for the grid cells). The server prefetch runs in UTC,
+ * so one day is added on each side; the views place an event by the day it
+ * covers, a day too many in the answer shows nowhere.
  */
 
-function startOfMonthUTC(d: Date): Date {
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1, 0, 0, 0, 0));
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** First and last moment of the month grid (Monday-first weeks), local zone. */
+export function calendarGridRange(month: Date): { start: Date; end: Date } {
+  const y = month.getFullYear();
+  const m = month.getMonth();
+  const first = new Date(y, m, 1);
+  const last = new Date(y, m + 1, 0);
+  const lead = (first.getDay() + 6) % 7; // days of the month before
+  const tail = 6 - ((last.getDay() + 6) % 7); // days of the month after
+  return {
+    start: new Date(y, m, 1 - lead, 0, 0, 0, 0),
+    end: new Date(y, m + 1, tail, 23, 59, 59, 999),
+  };
 }
 
-function endOfMonthUTC(d: Date): Date {
-  // Last ms of the last day of the month in UTC
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0, 23, 59, 59, 999));
+/** True when the event covers at least one moment of the month (local zone). */
+export function eventTouchesMonth(
+  ev: { startDate: Date | string; endDate?: Date | string | null },
+  month: Date
+): boolean {
+  const y = month.getFullYear();
+  const m = month.getMonth();
+  const monthStart = new Date(y, m, 1, 0, 0, 0, 0).getTime();
+  const monthEnd = new Date(y, m + 1, 0, 23, 59, 59, 999).getTime();
+  const start = new Date(ev.startDate).getTime();
+  const end = ev.endDate ? new Date(ev.endDate).getTime() : start;
+  return start <= monthEnd && (Number.isNaN(end) ? start : end) >= monthStart;
 }
 
 export function getDefaultCalendarQueryOptions(now: Date = new Date()) {
+  const { start, end } = calendarGridRange(now);
   return {
     sortBy: 'startDate' as const,
     sortOrder: 'asc' as const,
-    dateFrom: startOfMonthUTC(now),
-    dateTo: endOfMonthUTC(now),
+    dateFrom: new Date(start.getTime() - DAY_MS),
+    dateTo: new Date(end.getTime() + DAY_MS),
   };
 }

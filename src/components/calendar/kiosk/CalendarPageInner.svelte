@@ -37,7 +37,7 @@
   import { CATEGORY_ORDER, eventMatchesCategories } from '../../../lib/calendar/categories';
   import { countLiveNow, countEventsThisWeek } from '../../../lib/calendar/eventTime';
   import { locale, t } from '../../../lib/kiosk-i18n';
-  import { getDefaultCalendarQueryOptions } from '../../../lib/calendarQueryOptions';
+  import { getDefaultCalendarQueryOptions, eventTouchesMonth } from '../../../lib/calendarQueryOptions';
   import { createSavedEventsQuery, createSaveEventMutation } from '../../../lib/savedEventsQueries';
   import { showToast, showSuccess } from '../../../utils/toast';
   import type { EventCategory, Event as EventDoc } from '../../../types';
@@ -193,6 +193,11 @@
     visibleMonth = addMonths(visibleMonth, 1);
     if (view === 'day') dayViewDate = dayForMonth(visibleMonth);
   }
+  // A click on a grey day of the month grid (a day of the month before or
+  // after) changes to that month.
+  function goToMonthOf(day: Date) {
+    if (!isSameMonth(day, visibleMonth)) visibleMonth = day;
+  }
   function goToday() {
     visibleMonth = new Date();
     if (view === 'day') dayViewDate = new Date();
@@ -250,7 +255,12 @@
     initialDataUpdatedAt: initialEvents.length > 0 ? 0 : undefined
   }));
 
-  const events = $derived(eventsQuery.data ?? []);
+  // The query covers the whole visible GRID (the grey days of the months
+  // before and after included, 2026-12-30). `gridEvents` feeds the two month
+  // grids, the day view and the week count; `events` is the visible month
+  // alone, for the agenda, the counts and the empty states.
+  const gridEvents = $derived(eventsQuery.data ?? []);
+  const events = $derived(gridEvents.filter((ev) => eventTouchesMonth(ev, visibleMonth)));
 
   // ─── Saved events ─────────────────────────────────────────────────
   // Query is gated on having a logged-in user; the mutation is the
@@ -284,13 +294,15 @@
     const gridStart = startOfWeek(startOfMonth(visibleMonth), { weekStartsOn: 1 });
     const gridEnd = endOfWeek(endOfMonth(visibleMonth), { weekStartsOn: 1 });
     const sameMonth = gridStart.getMonth() === gridEnd.getMonth();
-    const year = format(visibleMonth, 'yyyy', { locale: loc });
     if (sameMonth) {
       return format(visibleMonth, 'MMMM yyyy', { locale: loc }).toUpperCase();
     }
-    const lo = format(gridStart, 'MMMM', { locale: loc }).toUpperCase();
-    const hi = format(gridEnd, 'MMMM', { locale: loc }).toUpperCase();
-    return `${lo} — ${hi} ${year}`;
+    // Each end carries its own year when the grid crosses a new year:
+    // „NOVEMBER 2026 — JANUAR 2027" (it read „NOVEMBER — JANUAR 2026").
+    const sameYear = gridStart.getFullYear() === gridEnd.getFullYear();
+    const lo = format(gridStart, sameYear ? 'MMMM' : 'MMMM yyyy', { locale: loc }).toUpperCase();
+    const hi = format(gridEnd, 'MMMM yyyy', { locale: loc }).toUpperCase();
+    return `${lo} — ${hi}`;
   });
 
   // Single-month form for the desktop header stepper — always `MAI 2026`,
@@ -312,8 +324,7 @@
     }).toUpperCase()
   );
 
-  const displayedEvents = $derived(
-    events.filter((ev) => {
+  const passesFilters = $derived((ev: EventDoc) => {
       // No category counts as Kiez (eventCategories); two categories: either one matches.
       if (!eventMatchesCategories(ev, active)) return false;
       if ((myRsvps || myMaybes) && currentUserId) {
@@ -327,15 +338,16 @@
       // otherwise the list flashes empty before resolving.
       if (saved && savedIds.ready && !savedIds.ids.has(String(ev._id))) return false;
       return true;
-    })
-  );
+  });
+  const displayedEvents = $derived(events.filter(passesFilters));
+  const gridDisplayed = $derived(gridEvents.filter(passesFilters));
 
   // Stats — derived from current event list. `goingToday` is the
   // total RSVPs across all events occurring today (cheap to compute).
   const weekStart = $derived(startOfWeek(new Date(), { weekStartsOn: 1 }));
   const weekEnd = $derived(endOfWeek(new Date(), { weekStartsOn: 1 }));
   const weekEvents = $derived(
-    countEventsThisWeek(displayedEvents, weekStart, weekEnd)
+    countEventsThisWeek(gridDisplayed, weekStart, weekEnd)
   );
   // Range label disambiguating „diese Woche" — the stat always talks
   // about the REAL current week, even while another month is browsed.
@@ -383,7 +395,7 @@
   // (deleted / moderated away).
   $effect(() => {
     if (!pendingEventId) return;
-    const found = events.find((e) => String(e._id) === pendingEventId);
+    const found = gridEvents.find((e) => String(e._id) === pendingEventId);
     if (found) {
       selectedEvent = found as EventDoc;
     } else if (eventsQuery.isPending || eventsQuery.isFetching) {
@@ -404,7 +416,7 @@
   const liveSelected = $derived.by(() => {
     if (!selectedEvent) return null;
     const id = String(selectedEvent._id);
-    return (events.find((e) => String(e._id) === id) as EventDoc | undefined) ?? selectedEvent;
+    return (gridEvents.find((e) => String(e._id) === id) as EventDoc | undefined) ?? selectedEvent;
   });
 </script>
 
@@ -453,8 +465,9 @@
     <div class="lg:hidden">
       <CalendarMobileMonth
         {visibleMonth}
-        events={displayedEvents}
+        events={gridDisplayed}
         onPickEvent={onPickEvent}
+        onGoToMonth={goToMonthOf}
         onPrevMonth={goPrevMonth}
         onNextMonth={goNextMonth}
         {currentUserId}
@@ -481,9 +494,10 @@
     <div data-tour="cal-rsvp" class="hidden lg:block">
       <CalendarMonthGrid
         {visibleMonth}
-        events={displayedEvents}
+        events={gridDisplayed}
         onPickEvent={onPickEvent}
         onOpenDay={openDay}
+        onGoToMonth={goToMonthOf}
         onPrevMonth={goPrevMonth}
         onNextMonth={goNextMonth}
         {prevMonthLabel}
@@ -509,7 +523,7 @@
   {:else}
     {#key dayViewDate}
       <CalendarDayView
-        events={displayedEvents}
+        events={gridDisplayed}
         onPickEvent={onPickEvent}
         savedIds={savedIds.ids}
         onToggleSave={currentUserId ? onToggleSave : undefined}

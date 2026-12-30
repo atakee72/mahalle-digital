@@ -76,6 +76,7 @@
     events = [],
     onPickEvent,
     onPrevMonth,
+    onGoToMonth,
     onNextMonth,
     currentUserId = null,
     savedIds = new Set<string>(),
@@ -85,6 +86,8 @@
     events?: EventDoc[];
     onPickEvent?: (ev: EventDoc) => void;
     onPrevMonth?: () => void;
+    /** A tap on a grey day (month before / after) changes to that month. */
+    onGoToMonth?: (day: Date) => void;
     onNextMonth?: () => void;
     currentUserId?: string | null;
     savedIds?: Set<string>;
@@ -355,7 +358,13 @@
       e.preventDefault();
       return;
     }
-    if (!isInMonth) return;
+    if (!isInMonth) {
+      // A grey day (month before / after): change to that month and show the
+      // day's events in the panel below (2026-12-30).
+      selectedDay = date;
+      onGoToMonth?.(date);
+      return;
+    }
     handleDateTap(date, false);
   }
 
@@ -563,10 +572,9 @@
           onlostpointercapture={endDrag}
           onpointerleave={clearLongPress}
           oncontextmenu={cellContextMenu}
-          disabled={!inMonth}
           class={`flex flex-col items-center justify-center gap-1 py-2 transition-colors ${
             inRange ? 'bg-wine/10' : selected && !today && !armed ? 'bg-wine/10' : ''
-          } ${pulsing ? 'longpress-pulse' : ''} ${inMonth ? '' : 'opacity-35'} disabled:cursor-default`}
+          } ${pulsing ? 'longpress-pulse' : ''}`}
         >
           <span
             class={`flex items-center justify-center text-[13px] ${
@@ -576,7 +584,9 @@
                 ? 'w-7 h-7 rounded-full bg-teal border-2 border-ink font-extrabold text-paper'
                 : armed
                 ? 'w-7 h-7 rounded-full bg-paper border-2 border-wine font-extrabold text-wine'
-                : 'font-medium text-ink'
+                : inMonth
+                ? 'font-medium text-ink'
+                : 'font-medium text-ink opacity-35'
             }`}
           >
             {cell.getDate()}

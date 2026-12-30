@@ -48,6 +48,7 @@
     events = [],
     onPickEvent,
     onOpenDay,
+    onGoToMonth,
     onSelectionConfirmed,
     onPrevMonth,
     onNextMonth,
@@ -60,6 +61,8 @@
     events?: EventDoc[];
     onPickEvent?: (ev: EventDoc) => void;
     onOpenDay?: (day: Date) => void;
+    /** A click on a grey day (month before / after) changes to that month. */
+    onGoToMonth?: (day: Date) => void;
     onSelectionConfirmed?: (from: Date, to: Date) => void;
     onPrevMonth?: () => void;
     onNextMonth?: () => void;
@@ -145,6 +148,17 @@
     } catch {
       /* some browsers refuse pointer capture in odd states */
     }
+  }
+
+  // Grey days (2026-12-30): their events show at full colour and open like any
+  // other; a click on the day itself — the number or the empty space — changes
+  // to that month. A click that lands on a pill or the „+ N" chip is theirs.
+  function onGreyCellClick(e: MouseEvent, day: Date) {
+    if ((e.target as HTMLElement).closest('button, a')) return;
+    onGoToMonth?.(day);
+  }
+  function monthName(day: Date): string {
+    return day.toLocaleDateString($locale === 'de' ? 'de-DE' : 'en-GB', { month: 'long', year: 'numeric' });
   }
 
   function onCellPointerDown(e: PointerEvent, day: Date, isInMonth: boolean) {
@@ -302,6 +316,7 @@
       <div
         data-cell-date={cell.toISOString()}
         onpointerdown={(e) => onCellPointerDown(e, cell, inMonth)}
+        onclick={inMonth ? undefined : (e) => onGreyCellClick(e, cell)}
         class={`relative border-r border-b border-dashed border-rule p-1.5 overflow-hidden flex flex-col gap-1 ${
           inSel
             ? 'bg-[repeating-linear-gradient(45deg,rgba(178,58,91,0.16)_0_6px,var(--k-paper-warm,#f7f0de)_6px_12px)]'
@@ -310,20 +325,34 @@
             : weekend
             ? 'bg-wine/[0.025]'
             : ''
-        } ${inMonth ? '' : 'opacity-35'} ${inMonth ? 'cursor-pointer' : ''}`}
+        } cursor-pointer`}
         role="gridcell"
       >
         <!-- Date number row -->
         <div class="flex items-center justify-between">
-          <span
-            class={`font-bricolage tracking-[-0.02em] ${
-              today
-                ? 'inline-flex items-center justify-center w-[26px] h-[26px] rounded-full bg-teal text-paper border border-ink font-extrabold text-[18px]'
-                : 'font-semibold text-[13px] text-ink'
-            }`}
-          >
-            {cell.getDate()}
-          </span>
+          {#if inMonth}
+            <span
+              class={`font-bricolage tracking-[-0.02em] ${
+                today
+                  ? 'inline-flex items-center justify-center w-[26px] h-[26px] rounded-full bg-teal text-paper border border-ink font-extrabold text-[18px]'
+                  : 'font-semibold text-[13px] text-ink'
+              }`}
+            >
+              {cell.getDate()}
+            </span>
+          {:else}
+            <!-- Only the NUMBER is grey; the events below keep their colour. -->
+            <button
+              type="button"
+              data-grey-day
+              title={monthName(cell)}
+              aria-label={`${cell.getDate()}. ${monthName(cell)}`}
+              onclick={(e) => { e.stopPropagation(); onGoToMonth?.(cell); }}
+              class="font-bricolage tracking-[-0.02em] font-semibold text-[13px] text-ink opacity-35 hover:opacity-70 cursor-pointer"
+            >
+              {cell.getDate()}
+            </button>
+          {/if}
           {#if today}
             <span class="font-dmmono text-[9px] tracking-[0.1em] text-teal">
               {$t['cal.cell.today']}

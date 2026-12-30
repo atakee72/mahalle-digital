@@ -231,3 +231,13 @@ Owner decisions: no recurring events („otherwise they add an event and forget 
 - **Texts are drafts** (not yet confirmed by the owner): the bell rows, the tag, „ursprünglich", the copy notice and the edit hint.
 
 - **2026-11-25:** events no longer send their `likedBy` list to the browser (`fetchEventsWithAuthors()`, the create/edit answers, the edit page); RSVP ids still go out on purpose. See `src/components/forum/kiosk/CLAUDE.md` → „Likes on comments + the like bell line".
+
+## Grey days show their events (2026-12-30, owner: „it looks like as if there is no event on the beginning of january")
+
+Until this day the events query asked for the visible MONTH only, so the grey days of the month before and after (30 Nov, 1–3 Jan in the December grid) were always empty, and „N Termine diese Woche" missed the January days of a week that crosses the month end.
+- **The query covers the whole grid**: `getDefaultCalendarQueryOptions(month)` (`src/lib/calendarQueryOptions.ts`, tested) = first Monday to last Sunday in the caller's local zone, plus one day on each side (the SSR prefetch runs in UTC). The old version read the month with UTC getters — a `visibleMonth` of 1 Jan 00:00 Berlin asked for December.
+- **Two lists in `CalendarPageInner`**: `gridEvents` (whole grid) feeds the desktop grid, the phone grid, the day view, the week count, the deep link and the open event; `events` (the month alone, `eventTouchesMonth()`) feeds the agenda, the „N Termine" count and the empty states. The agenda of December lists no January event.
+- **Look (owner's choice):** events on a grey day keep their FULL colour — a dimmed pill already means „own event, waiting for review". Only the day NUMBER is grey (35 %).
+- **Clicks:** an event on a grey day opens the event like everywhere. The day itself — the number (`[data-grey-day]`, a button) or the empty space of the cell — changes to that month (`onGoToMonth` → `goToMonthOf()`). On the phone a tap on a grey day changes the month and shows that day in the panel below. Drag-select and long-press still do not start on a grey day.
+- **Kicker:** each end carries its own year when the grid crosses a new year — „NOVEMBER 2026 — JANUAR 2027" (it read „NOVEMBER — JANUAR 2026").
+- **Probe:** `scratchpad/calendar/grid-probe.cjs` (19 checks, desktop + phone; seed five marked dev events with `grid-seed.mts seed`, `cleanup` afterwards; run with `TZ=Europe/Berlin`).
