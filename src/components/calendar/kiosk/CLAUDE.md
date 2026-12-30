@@ -228,7 +228,7 @@ Owner decisions: no recurring events („otherwise they add an event and forget 
 - **Tag:** `MovedTag.svelte` (`[data-moved-tag]`, Tailwind classes only — nested island) in `AgendaRow` (agenda + day view, both variants), the phone month's day list and the detail view; the detail view adds „ursprünglich …" under the time (`[data-moved-from]`; whether that first start was a whole day is read from the start itself — Berlin midnight — not from the event's current all-day flag). Not on the month grid's pills (too small) and not on the agenda's slim „läuft" lines.
 - **Edit form:** in edit mode a line under „Wann" (`[data-move-hint]`, `cal.compose.move.hint`) says that a change of date, time or place is announced.
 - **Probe:** `scratchpad/event-copy-move/probe.cjs` (55 checks: move through the real edit page and the API, bell rows, tag, copy form, draft survival, ownership, held edit + double review) with `db.mts seed|state|cleanup` (dev db only). Build AND start with `TELEGRAM_BOT_TOKEN= TELEGRAM_ADMIN_CHAT_ID=` in front — the probe creates two events and one flagged edit, each of which would send the admin a real Telegram line.
-- **Texts are drafts** (not yet confirmed by the owner): the bell rows, the tag, „ursprünglich", the copy notice and the edit hint.
+- **Texts confirmed by the owner (2026-12-31: „the texts are fine, mark them confirmed")**: the bell rows, the tag, „ursprünglich", the copy notice and the edit hint.
 
 - **2026-11-25:** events no longer send their `likedBy` list to the browser (`fetchEventsWithAuthors()`, the create/edit answers, the edit page); RSVP ids still go out on purpose. See `src/components/forum/kiosk/CLAUDE.md` → „Likes on comments + the like bell line".
 
