@@ -37,7 +37,7 @@
   import { CATEGORY_ORDER, eventMatchesCategories } from '../../../lib/calendar/categories';
   import { countLiveNow, countEventsThisWeek } from '../../../lib/calendar/eventTime';
   import { locale, t } from '../../../lib/kiosk-i18n';
-  import { getDefaultCalendarQueryOptions, eventTouchesMonth } from '../../../lib/calendarQueryOptions';
+  import { getDefaultCalendarQueryOptions, eventTouchesMonth, eventInAgendaRange } from '../../../lib/calendarQueryOptions';
   import { createSavedEventsQuery, createSaveEventMutation } from '../../../lib/savedEventsQueries';
   import { showToast, showSuccess } from '../../../utils/toast';
   import type { EventCategory, Event as EventDoc } from '../../../types';
@@ -258,9 +258,12 @@
   // The query covers the whole visible GRID (the grey days of the months
   // before and after included, 2026-12-30). `gridEvents` feeds the two month
   // grids, the day view and the week count; `events` is the visible month
-  // alone, for the agenda, the counts and the empty states.
+  // alone, for the counts and the empty states. The agenda has its own list:
+  // the month plus the grey days AFTER it (`eventInAgendaRange`), so December's
+  // agenda runs on to the end of its last week (1–3 Jan).
   const gridEvents = $derived(eventsQuery.data ?? []);
   const events = $derived(gridEvents.filter((ev) => eventTouchesMonth(ev, visibleMonth)));
+  const agendaEvents = $derived(gridEvents.filter((ev) => eventInAgendaRange(ev, visibleMonth)));
 
   // ─── Saved events ─────────────────────────────────────────────────
   // Query is gated on having a logged-in user; the mutation is the
@@ -341,6 +344,10 @@
   });
   const displayedEvents = $derived(events.filter(passesFilters));
   const gridDisplayed = $derived(gridEvents.filter(passesFilters));
+  const agendaDisplayed = $derived(agendaEvents.filter(passesFilters));
+  // What the open view can list at all / lists after the filters — the empty states ask these.
+  const viewEvents = $derived(view === 'agenda' ? agendaEvents : events);
+  const viewDisplayed = $derived(view === 'agenda' ? agendaDisplayed : displayedEvents);
 
   // Stats — „N Termine diese Woche", „gerade live" and „kommen heute" always
   // talk about the REAL current week, whatever month is browsed. While that
@@ -498,9 +505,9 @@
     <CalendarSkeleton />
   {:else if eventsQuery.isError}
     <CalendarError onRetry={() => eventsQuery.refetch()} />
-  {:else if events.length === 0 && view !== 'month'}
+  {:else if viewEvents.length === 0 && view !== 'month'}
     <CalendarEmpty />
-  {:else if displayedEvents.length === 0 && view !== 'month'}
+  {:else if viewDisplayed.length === 0 && view !== 'month'}
     <CalendarFilteredEmpty onClear={clearFilters} />
   {:else if view === 'month'}
     <!-- Month view ALWAYS shows the grid, even with zero events (user decision
@@ -529,7 +536,7 @@
     {/if}
   {:else if view === 'agenda'}
     <CalendarAgendaView
-      events={displayedEvents}
+      events={agendaDisplayed}
       {visibleMonth}
       onPickEvent={onPickEvent}
       onPickDay={openDay}

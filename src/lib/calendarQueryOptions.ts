@@ -49,6 +49,22 @@ export function eventTouchesMonth(
   return start <= monthEnd && (Number.isNaN(end) ? start : end) >= monthStart;
 }
 
+/**
+ * True when the AGENDA of the month lists the event (2026-12-30): every event
+ * of the month, plus the events that START on the grey days AFTER it (the rest
+ * of the last visible week — 1–3 Jan under December). The grey days BEFORE the
+ * month stay out: they belong to the month before and are mostly past.
+ */
+export function eventInAgendaRange(
+  ev: { startDate: Date | string; endDate?: Date | string | null },
+  month: Date
+): boolean {
+  if (eventTouchesMonth(ev, month)) return true;
+  const monthEnd = new Date(month.getFullYear(), month.getMonth() + 1, 0, 23, 59, 59, 999).getTime();
+  const start = new Date(ev.startDate).getTime();
+  return start > monthEnd && start <= calendarGridRange(month).end.getTime();
+}
+
 export function getDefaultCalendarQueryOptions(now: Date = new Date()) {
   const { start, end } = calendarGridRange(now);
   return {

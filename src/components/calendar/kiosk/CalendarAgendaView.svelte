@@ -4,7 +4,7 @@
   // dark ink-fill card per CD's design; past days collapse behind a
   // "show past" toggle (default off).
 
-  import { isSameDay, startOfDay, isBefore, format } from 'date-fns';
+  import { isSameDay, startOfDay, isBefore, endOfMonth, format } from 'date-fns';
   import { de as deLocale, enUS } from 'date-fns/locale';
 
   import AgendaDayHeader from './AgendaDayHeader.svelte';
@@ -60,6 +60,18 @@
   const pastCount = $derived(
     pastGroups.reduce((sum, g) => sum + g.events.length, 0)
   );
+
+  // The list runs on into the grey days after the month (2026-12-30): the first
+  // day group of the NEXT month gets a divider with that month's name, with the
+  // year when it is another one („Januar 2027").
+  const monthEnd = $derived(endOfMonth(visibleMonth));
+  const nextMonthFirstKey = $derived(
+    visibleGroups.find((g) => g.day.getTime() > monthEnd.getTime())?.day.toISOString() ?? null
+  );
+  function monthDivider(day: Date): string {
+    const pattern = day.getFullYear() === visibleMonth.getFullYear() ? 'LLLL' : 'LLLL yyyy';
+    return format(day, pattern, { locale: $locale === 'de' ? deLocale : enUS });
+  }
 </script>
 
 <div data-tour="cal-rsvp" class="grid grid-cols-1 lg:grid-cols-[1fr_320px] lg:gap-0">
@@ -87,6 +99,12 @@
       {#each visibleGroups as g (g.day.toISOString())}
         {@const isTodayGroup = isSameDay(g.day, todayStart)}
         {@const total = g.events.length + g.running.length}
+        {#if g.day.toISOString() === nextMonthFirstKey}
+          <div data-agenda-next-month class="flex items-center gap-3 mt-6 mb-4">
+            <span class="font-dmmono text-[10px] uppercase tracking-[0.14em] text-teal">{monthDivider(g.day)}</span>
+            <span class="h-px flex-1 border-t border-dashed border-ink/25" aria-hidden="true"></span>
+          </div>
+        {/if}
         {#if isTodayGroup}
           {@const todayRows = [...g.running, ...g.events]}
           {@const liveCount = todayRows.filter((e) => isLiveNow(e, $now)).length}
