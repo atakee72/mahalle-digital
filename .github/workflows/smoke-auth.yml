@@ -6,7 +6,8 @@ name: Auth Smoke
 # outside sees that class of failure. One retry after 60 s (no ping on a deploy blip), then a
 # Telegram message to the admin, repeated on every failing run until fixed.
 # Requires repo secrets TELEGRAM_BOT_TOKEN + TELEGRAM_ADMIN_CHAT_ID (same values as Vercel prod).
-# GitHub schedules jitter by minutes and are sometimes hours late — the cadence, not a guarantee.
+# GitHub starts this schedule only about 4 times a day (measured 2026-12-21 → 28) — it is the
+# fallback; the real 30-minute clock is cron-job.org → atakee72/mahalle-smoke → workflow_call below.
 # Test the alert path by hand: `gh workflow run smoke-auth.yml -f origin=https://mahalle-das-kiezgesichterbuch.vercel.app`
 # (every check answers 308 there → red run + one Telegram message).
 on:
@@ -17,6 +18,20 @@ on:
       origin:
         description: Base URL to probe (default prod; a wrong one tests the alert path)
         default: https://mahalle.digital
+  # Outside clock since 2026-12-30: the small repo atakee72/mahalle-smoke calls THIS workflow
+  # every 30 min (cron-job.org presses its run button; the token there reaches that repo only,
+  # never this one's manual buttons). One copy of the retry + alert logic lives here.
+  # The schedule above stays as the fallback clock.
+  workflow_call:
+    inputs:
+      origin:
+        type: string
+        default: https://mahalle.digital
+    secrets:
+      TELEGRAM_BOT_TOKEN:
+        required: false
+      TELEGRAM_ADMIN_CHAT_ID:
+        required: false
 
 jobs:
   smoke:
@@ -24,6 +39,9 @@ jobs:
     timeout-minutes: 6
     steps:
       - uses: actions/checkout@v7
+        with:
+          # A called workflow checks out the CALLER's repo by default; the script lives here.
+          repository: atakee72/mahalle-digital
       - uses: actions/setup-node@v7
         with:
           node-version: 24
