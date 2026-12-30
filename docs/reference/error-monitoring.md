@@ -14,6 +14,7 @@ Moved verbatim from the root `CLAUDE.md` on 2026-11-16, when that file was slimm
 
 ### The 30-minute schedules run about four times a day (measured 2026-12-28)
 - `smoke-auth.yml` (`22,52 * * * *`) and `kiez-air-logger.yml` (`7,37 * * * *`) are both correct and active, yet `gh run list --workflow=<name> --limit 30` shows runs 4–8 hours apart: about 4 a day for the smoke, 4–5 for the air logger, every one green, the same pattern from 2026-12-21 to 12-28. GitHub treats `schedule` as best effort and skips runs under load; no setting of ours was found that changes it.
+- **The air logger left GitHub on 2026-12-29 (`8716fe89`)**: it runs on the Vercel Schedule `log-air` (`vercel.json` → `schedules`, public beta, every 15 minutes at most on Hobby, up to 15 minutes late). First 24 h: 49 scheduled runs, none failed; the day went from 2–5 readings to 20 by 19:00 UTC. Its workflow keeps only the manual button. The smoke check stays on GitHub: a check that watches Vercel must not be started by Vercel.
 - Consequence: a broken auth route can stay unseen for up to about 8 hours from the outside. The inside sensor (`reportUnexpectedAuth()`) still reports at once when a person hits it.
 - Not built, the owner's decision: an outside clock that calls the workflow's `workflow_dispatch` endpoint (proposed: cron-job.org with a fine-grained token, this repo only, „Actions: read and write"; or a Cloudflare Worker with a cron trigger). Vercel Hobby cron runs once a day and cannot do it. The schedule lines stay in the files as the fallback.
 

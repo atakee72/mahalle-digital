@@ -23,7 +23,7 @@ Vercel cron invocations don't always pass through the same instrumentation path 
 
 1. `/api/news/fetch-daily` (Vercel cron, `0 6 * * *`) — confirm next scheduled run's errors (if any) would report; if not, wrap the handler in an explicit `try/catch` + `Sentry.captureException`.
 2. `/api/cron/process-deletions` (Vercel cron, `30 5 * * *`) — same check.
-3. `/api/cron/log-air` (GitHub-Actions-triggered, `.github/workflows/kiez-air-logger.yml`, Bearer `CRON_SECRET`, every 30 min) — confirm one real GH-Actions-triggered invocation would report a thrown error the same way.
+3. `/api/cron/log-air` (started by the Vercel Schedule `log-air` since 2026-12-29, Bearer `CRON_SECRET`, every 30 min; by hand: `vercel schedules invoke log-air` or the manual button of `.github/workflows/kiez-air-logger.yml`) — confirm one real scheduled invocation would report a thrown error the same way.
 
 ## 4. Widget live — ✅ VERIFIED 2026-07-19 (real counts on prod)
 

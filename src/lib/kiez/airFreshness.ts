@@ -1,7 +1,8 @@
 // Freshness tripwire for the air logger (SERVER-ONLY — imports mongodb).
 //
-// Why this exists: the logger is rung by GitHub Actions
-// (`.github/workflows/kiez-air-logger.yml`), so when the CALLER breaks, the
+// Why this exists: the logger is rung from OUTSIDE its own code — by GitHub
+// Actions until 2026-12-29, by the Vercel Schedule `log-air` (vercel.json)
+// since — so when the CALLER breaks, the
 // request never reaches this app — no exception, no Sentry event, nothing but
 // a red Actions tab nobody watches. The Aug 2026 domain cutover killed it
 // exactly that way (old origin → 308 → `curl` exit 1) and it went unnoticed
@@ -79,7 +80,7 @@ export async function checkAirLoggerFreshness(now: Date = new Date()): Promise<v
       extra: {
         windowHours: WINDOW_HOURS,
         newestReadingTs: newest?.ts instanceof Date ? newest.ts.toISOString() : 'none',
-        hint: 'check `gh run list --workflow=kiez-air-logger.yml`; APP_ORIGIN must be the canonical domain — a 308 from the old *.vercel.app origin fails the curl step (and -L does not help: curl drops Authorization across hosts)',
+        hint: 'check `vercel schedules executions list log-air` (the Vercel Schedule in vercel.json rings the logger since 2026-12-29); the manual fallback is the workflow kiez-air-logger.yml, whose APP_ORIGIN must be the canonical domain',
       },
     });
     await Sentry.flush(2000);

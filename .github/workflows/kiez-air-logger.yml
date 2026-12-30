@@ -1,14 +1,11 @@
 name: Kiez Air Logger
-# Rings /api/cron/log-air every 30 min (Kiez-Daten Messwert-Logger, novel §00).
-# GitHub Actions instead of vercel.json: Vercel Hobby crons run at most once a
-# day, and this one runs every 30 min. Actions schedule jitter (minutes) and occasional
-# skipped runs are harmless — BLUME publishes hourly and gaps render honestly
-# as dashed bars. Requires repo secret CRON_SECRET (same value as Vercel env).
-# NOTE: takes effect only once this file is on the default branch AND the
-# prod deploy serves /api/cron/log-air — red runs before that are expected.
+# MANUAL FALLBACK ONLY since 2026-12-30. The logger's clock is the Vercel
+# Schedule `log-air` in vercel.json (every 30 min, GET /api/cron/log-air).
+# GitHub started this workflow's 30-minute schedule only about 4 times a day,
+# so most hours were never logged; the `schedule:` block was removed once the
+# Vercel Schedule had run a full day. The button below still rings one tick by
+# hand. Requires repo secret CRON_SECRET (same value as Vercel env).
 on:
-  schedule:
-    - cron: '7,37 * * * *' # offset from :00/:30 to dodge top-of-hour Actions congestion
   workflow_dispatch:
 
 jobs:
