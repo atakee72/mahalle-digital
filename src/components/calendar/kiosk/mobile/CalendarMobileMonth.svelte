@@ -148,33 +148,35 @@
   let gridWrapper: HTMLDivElement | undefined = $state();
   let panelEl: HTMLDivElement | undefined = $state();
 
-  // After a plain tap, scroll so the month stepper („‹ SEPTEMBER 2026 ›",
-  // `data-tour="cal-month-nav"` in CalendarTitleBlock's mobile hero) sits
-  // right under the sticky masthead (user, 2026-09-10 — the earlier
-  // "smallest delta" version scrolled too little). That keeps the whole
-  // grid on screen and shows as much of the day panel as the viewport
-  // allows. Aligns in both directions; no-op when already there; instant
-  // under reduced motion.
+  // After a plain tap, scroll so the view switch („Monat · Agenda · Tag",
+  // `data-tour="cal-view"` in CalendarTitleBlock's mobile hero) sits right
+  // under the sticky masthead (owner, 2026-12-30: one row further than the
+  // month stepper, which was the target since 2026-09-10 — about 40 px more
+  // of the day panel; the month still changes by a swipe on the grid). Not
+  // further: the view switch has no swipe to replace it. The whole grid
+  // stays on screen. Aligns in both directions; no-op when already there;
+  // instant under reduced motion. Falls back to the stepper.
   async function revealPanel() {
     await tick();
     if (!panelEl) return;
-    const stepper = Array.from(document.querySelectorAll<HTMLElement>('[data-tour="cal-month-nav"]'))
-      .find((el) => el.getBoundingClientRect().height > 0);
-    if (!stepper) return;
+    const visibleOne = (sel: string) =>
+      Array.from(document.querySelectorAll<HTMLElement>(sel)).find((el) => el.getBoundingClientRect().height > 0);
+    const anchor = visibleOne('[data-tour="cal-view"]') ?? visibleOne('[data-tour="cal-month-nav"]');
+    if (!anchor) return;
     // The scroll below may itself hide or show the masthead (hide-on-scroll,
     // 2026-09-19) — aim at where the bar WILL be, or the stepper lands a bar's
     // height too low (bar hides) or under it (bar returns).
     const header = document.querySelector('header');
     const currentBottom = header?.getBoundingClientRect().bottom ?? 0;
-    const stepperTop = stepper.getBoundingClientRect().top;
+    const anchorTop = anchor.getBoundingClientRect().top;
     const mastheadBottom = mastBottomAfterScroll(
-      stepperTop - Math.max(currentBottom, 0) - 8,
+      anchorTop - Math.max(currentBottom, 0) - 8,
       header?.offsetHeight ?? 0,
       currentBottom,
       window.matchMedia(MAST_HIDE_QUERY).matches,
       window.scrollY
     );
-    const delta = stepperTop - mastheadBottom - 8;
+    const delta = anchorTop - mastheadBottom - 8;
     if (Math.abs(delta) < 4) return;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     window.scrollBy({ top: delta, behavior: reduced ? 'auto' : 'smooth' });
