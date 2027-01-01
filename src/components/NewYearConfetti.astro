@@ -26,6 +26,44 @@ import { NEW_YEAR_FLAG } from '../lib/seasonal/newYear';
     return !!document.querySelector('dialog[open], .tour-hello-scrim, .tour-card');
   }
 
+  // The ladybird as a confetti piece, drawn here (seen from above, three spots) and not taken
+  // from the emoji font: a device without that font would show an empty box.
+  function bugShape(scalar: number) {
+    const w = Math.ceil(12 * scalar);
+    const h = Math.ceil(14 * scalar);
+    const off = new OffscreenCanvas(w, h);
+    const c = off.getContext('2d')!;
+    const u = scalar;
+    const ink = '#1b1a17';
+    c.fillStyle = ink;
+    c.beginPath();
+    c.arc(6 * u, 2.9 * u, 2.3 * u, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = '#DB472D';
+    c.strokeStyle = ink;
+    c.lineWidth = 0.55 * u;
+    c.beginPath();
+    c.ellipse(6 * u, 8.3 * u, 4.7 * u, 5.1 * u, 0, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+    c.beginPath();
+    c.moveTo(6 * u, 3.4 * u);
+    c.lineTo(6 * u, 13.3 * u);
+    c.stroke();
+    c.fillStyle = ink;
+    for (const [x, y] of [[3.7, 6.6], [8.3, 6.6], [3.9, 10.3]]) {
+      c.beginPath();
+      c.arc(x * u, y * u, 1.05 * u, 0, Math.PI * 2);
+      c.fill();
+    }
+    const k = 1 / scalar;
+    return {
+      type: 'bitmap' as const,
+      bitmap: off.transferToImageBitmap(),
+      matrix: [k, 0, 0, k, (-w * k) / 2, (-h * k) / 2],
+    };
+  }
+
   async function burst() {
     if (window.top !== window.self) return; // Astro's dev iframe mounts a second document
     if (seen() || busy()) return;
@@ -57,12 +95,35 @@ import { NEW_YEAR_FLAG } from '../lib/seasonal/newYear';
     const count = small ? 45 : 80;
     const shot = { colors, ticks: 260, scalar: small ? 0.9 : 1.1, startVelocity: small ? 38 : 55 };
 
+    // The big pieces: ladybirds and „2027", about three times the size of the paper bits.
+    // Text shapes are drawn once into a bitmap; a browser without that API just gets none.
+    const big = small ? 2.4 : 3.2;
+    const extras = () => {
+      try {
+        const bug = bugShape(big);
+        const years = ['#b23a5b', '#3f8f9f', '#1b1a17'].map((color) =>
+          confetti.shapeFromText({
+            text: '2027',
+            scalar: big,
+            color,
+            fontFamily: '"Bricolage Grotesque", sans-serif',
+          }),
+        );
+        const base = { ticks: 320, scalar: big, gravity: 0.8, startVelocity: small ? 30 : 42, spread: 110 };
+        fire({ ...base, shapes: [bug as unknown as import('canvas-confetti').Shape], flat: true, particleCount: small ? 7 : 12, origin: { x: 0.5, y: 0.4 } });
+        fire({ ...base, shapes: years, flat: true, particleCount: small ? 5 : 9, origin: { x: 0.5, y: 0.4 } });
+      } catch {
+        /* no big pieces on this browser */
+      }
+    };
+
     const done = Promise.all([
       fire({ ...shot, particleCount: count, angle: 60, spread: 60, origin: { x: 0, y: 0.75 } }),
       fire({ ...shot, particleCount: count, angle: 120, spread: 60, origin: { x: 1, y: 0.75 } }),
       new Promise<void>((resolve) =>
         setTimeout(() => {
           const p = fire({ ...shot, particleCount: count, spread: 100, origin: { x: 0.5, y: 0.35 } });
+          extras();
           (p ?? Promise.resolve()).then(() => resolve());
         }, 350),
       ),
