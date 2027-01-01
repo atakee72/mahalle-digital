@@ -24,6 +24,7 @@ import { ViewTransitions } from 'astro:transitions';
 import GoatCounter from '../components/GoatCounter.astro';
 import DemoHead from '../components/demo/DemoHead.astro';
 import NewYearConfetti from '../components/NewYearConfetti.astro';
+import NewYearSnow from '../components/NewYearSnow.astro';
 import { showNewYearConfetti } from '../lib/seasonal/newYear';
 
 const session = await getSession(Astro.request);
@@ -118,6 +119,7 @@ const {
     <ToastProvider client:load />
     <KioskLoader />
     {newYear && <NewYearConfetti />}
+    {newYear && <NewYearSnow />}
     {tour && <TourController client:load user={session?.user ?? null} page={page} />}
 
     <main class="flex-1">

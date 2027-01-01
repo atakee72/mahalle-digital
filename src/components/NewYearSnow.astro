@@ -1,0 +1,190 @@
+---
+// New-year snowfall (2027-01-01): a light snow for a signed-in member during the whole visit,
+// 1–6 January, gathering in a low drift at the foot of the window. KioskLayout renders this
+// only for the same people and days as the confetti (src/lib/seasonal/newYear.ts).
+// Own loop, no package: the same few flakes go round, it stops in a background tab, and it
+// steps aside where a member writes. Remove the component and its line in KioskLayout when
+// the days are over.
+---
+
+<meta name="mh-newsnow" content="1" />
+
+<script>
+  import { snowPausedOn } from '../lib/seasonal/newYear';
+
+  // A bundled module script: it runs once per document. The canvas hangs on <html>, so it
+  // (and the drift) survive the router's <body> swap on a page change.
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  if (window.top === window.self && !reduce.matches) start();
+
+  function start() {
+    const canvas = document.createElement('canvas');
+    canvas.setAttribute('aria-hidden', 'true');
+    canvas.dataset.mhSnow = '';
+    // z 44: above the page and the bars, below the page-change loader, dialogs and toasts.
+    canvas.style.cssText =
+      'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:44;opacity:0;transition:opacity .5s';
+    document.documentElement.appendChild(canvas);
+    const ctx = canvas.getContext('2d')!;
+
+    const COL = 4; // px per column of the drift
+    const CAP = 12; // px, the drift never grows higher
+    const FILL_SECONDS = 240; // about four minutes until the drift is full
+    const SHADE = 'rgba(44, 76, 102, 0.72)'; // blue-grey shadow: white alone vanishes on the paper
+
+    const rand = (a: number, b: number) => a + Math.random() * (b - a);
+    type Flake = { x: number; y: number; r: number; v: number; sway: number; phase: number };
+    let w = 0;
+    let h = 0;
+    let ground = 0;
+    let flakes: Flake[] = [];
+    let drift = new Float32Array(0);
+    let caps = new Float32Array(0); // how high the drift may grow at each column: low mounds, not a bar
+    const waves = [0, 1, 2].map(() => ({ len: rand(90, 420), phase: rand(0, Math.PI * 2) }));
+    let perLanding = 0;
+
+    const newFlake = (anywhere: boolean): Flake => ({
+      x: rand(0, w),
+      y: anywhere ? rand(-20, ground) : rand(-40, -6),
+      r: rand(1.7, 3.8),
+      v: rand(22, 52),
+      sway: rand(8, 26),
+      phase: rand(0, Math.PI * 2),
+    });
+
+    function measure() {
+      // The ground: the top edge of the phone's bottom bar, else the foot of the window.
+      const bar = document.querySelector<HTMLElement>('nav.fixed.bottom-0');
+      const top = bar ? bar.getBoundingClientRect().top : 0;
+      ground = bar && bar.offsetHeight > 0 && top > window.innerHeight / 2 ? top : window.innerHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const nw = window.innerWidth;
+      const nh = window.innerHeight;
+      if (nw !== w || nh !== h || canvas.width !== Math.round(nw * dpr)) {
+        const old = drift;
+        const cols = Math.ceil(nw / COL) + 1;
+        drift = new Float32Array(cols);
+        // keep the drift on a resize or a turned phone
+        if (old.length) for (let i = 0; i < cols; i++) drift[i] = old[Math.min(old.length - 1, Math.round((i / cols) * old.length))];
+        caps = new Float32Array(cols);
+        for (let i = 0; i < cols; i++) {
+          let n = 0;
+          for (const wv of waves) n += Math.sin((i * COL * Math.PI * 2) / wv.len + wv.phase);
+          caps[i] = CAP * (0.3 + 0.7 * (n / 6 + 0.5)); // between 30 % and 100 % of the cap
+          drift[i] = Math.min(drift[i], caps[i]);
+        }
+        w = nw;
+        h = nh;
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const count = w < 640 ? 18 : 26;
+        while (flakes.length < count) flakes.push(newFlake(true));
+        flakes.length = count;
+        // one landing adds this much area, so the drift is full after FILL_SECONDS
+        const landingsPerSecond = (count * 37) / Math.max(h, 300);
+        perLanding = (w * CAP * 0.65) / (FILL_SECONDS * landingsPerSecond);
+      }
+    }
+
+    function land(x: number) {
+      const c = Math.round(x / COL);
+      const spread = 6; // columns to each side: a soft mound, not a spike
+      const unit = perLanding / (COL * (spread + 1));
+      for (let d = -spread; d <= spread; d++) {
+        const i = c + d;
+        if (i < 0 || i >= drift.length) continue;
+        drift[i] = Math.min(caps[i], drift[i] + unit * (1 - Math.abs(d) / (spread + 1)));
+      }
+    }
+
+    function draw(dt: number, t: number) {
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = SHADE;
+      ctx.shadowBlur = 4;
+      ctx.shadowOffsetY = 1;
+      for (const f of flakes) {
+        f.y += f.v * dt;
+        const x = f.x + Math.sin(t * 0.0006 * (30 / f.sway) + f.phase) * f.sway;
+        const col = Math.min(drift.length - 1, Math.max(0, Math.round(x / COL)));
+        if (f.y >= ground - drift[col]) {
+          land(x);
+          Object.assign(f, newFlake(false));
+          continue;
+        }
+        ctx.beginPath();
+        ctx.arc(x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // the drift: soft white mounds along the ground, the shadow on their upper edge
+      ctx.shadowOffsetY = -1;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, w, ground); // nothing is drawn below the ground (the phone's bottom bar)
+      ctx.clip();
+      ctx.beginPath();
+      ctx.moveTo(-8, ground + 6);
+      ctx.lineTo(-8, ground - drift[0]);
+      for (let i = 0; i < drift.length; i++) ctx.lineTo(i * COL, ground - drift[i]);
+      ctx.lineTo(w + 8, ground - drift[drift.length - 1]);
+      ctx.lineTo(w + 8, ground + 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      ctx.shadowColor = 'transparent';
+    }
+
+    // One clock at about 30 frames a second: slow snow needs no more, and a phone's battery
+    // is spared. The loop stops whenever the snow is not wanted and starts again from there.
+    let raf = 0;
+    let last = 0;
+    let typing = false;
+    const wanted = () =>
+      !document.hidden &&
+      !typing &&
+      !reduce.matches &&
+      !!document.querySelector('meta[name="mh-newsnow"]') &&
+      !snowPausedOn(location.pathname);
+
+    function frame(t: number) {
+      raf = requestAnimationFrame(frame);
+      const dt = t - last;
+      if (dt < 30) return;
+      last = t;
+      draw(Math.min(dt, 100) / 1000, t);
+    }
+    function sync() {
+      const on = wanted();
+      canvas.style.opacity = on ? '1' : '0';
+      if (on && !raf) {
+        measure();
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      } else if (!on && raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    }
+
+    const isText = (el: EventTarget | null) =>
+      el instanceof HTMLElement &&
+      (el.tagName === 'TEXTAREA' ||
+        el.isContentEditable ||
+        (el instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit', 'range', 'file'].includes(el.type)));
+    document.addEventListener('focusin', (e) => { typing = isText(e.target); sync(); });
+    document.addEventListener('focusout', () => { typing = false; sync(); });
+    document.addEventListener('visibilitychange', sync);
+    document.addEventListener('astro:page-load', () => { measure(); sync(); });
+    window.addEventListener('resize', () => { measure(); });
+    window.addEventListener('beforeprint', () => { canvas.style.display = 'none'; });
+    window.addEventListener('afterprint', () => { canvas.style.display = ''; });
+    reduce.addEventListener('change', sync);
+    setInterval(() => { if (raf) measure(); }, 1000); // the phone's bars move; keep the ground right
+
+    // for the probes: fast-forward the drift without waiting four minutes
+    (window as unknown as { __mhSnow?: unknown }).__mhSnow = { fill: (n: number) => { for (let i = 0; i < n; i++) land(rand(0, w)); } };
+
+    sync();
+  }
+</script>

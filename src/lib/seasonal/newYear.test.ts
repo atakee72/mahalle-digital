@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { berlinDay, isNewYearWindow, showNewYearConfetti } from './newYear';
+import { berlinDay, isNewYearWindow, showNewYearConfetti, snowPausedOn } from './newYear';
 
 const member = { signedIn: true, demo: false, pathname: '/forum' };
 
@@ -27,4 +27,13 @@ test('only a signed-in member, never the demo, never the print page', () => {
   assert.equal(showNewYearConfetti({ now, ...member, pathname: '/schillerkiez/druck' }), false);
   assert.equal(showNewYearConfetti({ now, ...member, pathname: '/schillerkiez/druck/' }), false);
   assert.equal(showNewYearConfetti({ now, ...member, pathname: '/schillerkiez' }), true);
+});
+
+test('the snow pauses on the pages where a member writes', () => {
+  for (const p of ['/topics/create', '/events/create', '/events/edit/abc', '/events/clip', '/event-clipper', '/marketplace/create/', '/marketplace/edit/abc', '/newsboard/submit']) {
+    assert.equal(snowPausedOn(p), true, p);
+  }
+  for (const p of ['/forum', '/topics/abc', '/calendar', '/marketplace', '/marketplace/abc', '/newsboard', '/blog/creative-post', '/profile', '/entwuerfe']) {
+    assert.equal(snowPausedOn(p), false, p);
+  }
 });

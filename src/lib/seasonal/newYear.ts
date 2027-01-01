@@ -34,3 +34,9 @@ export function showNewYearConfetti(input: {
   if (input.pathname.replace(/\/+$/, '').endsWith('/druck')) return false;
   return isNewYearWindow(input.now);
 }
+
+/** Pages where a member writes: the snow pauses there (it would drift over the text). */
+export function snowPausedOn(pathname: string): boolean {
+  const path = pathname.replace(/\/+$/, '');
+  return /\/(create|edit|submit|clip)(\/|$)/.test(path) || path === '/event-clipper';
+}
