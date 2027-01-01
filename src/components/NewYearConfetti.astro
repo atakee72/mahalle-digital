@@ -3,7 +3,8 @@
 // 1–6 January. The day is the server's Berlin day, never the browser's clock.
 // KioskLayout decides WHO and WHEN on the server (src/lib/seasonal/newYear.ts) and renders
 // this component only then — after the last day the script is not in the page any more.
-// Remove the component and its line in KioskLayout when the days are over.
+// The component STAYS after the days are over (owner, 2027-01-01): next year it is used again,
+// adapted (the dates and the flag in newYear.ts, the „2027" pieces here).
 import { NEW_YEAR_FLAG, berlinDay } from '../lib/seasonal/newYear';
 const today = berlinDay(new Date());
 ---
@@ -31,14 +32,18 @@ const today = berlinDay(new Date());
   }
 
   // The ladybird as a confetti piece, drawn here (seen from above, three spots) and not taken
-  // from the emoji font: a device without that font would show an empty box.
-  function bugShape(scalar: number) {
-    const w = Math.ceil(12 * scalar);
-    const h = Math.ceil(14 * scalar);
-    const off = new OffscreenCanvas(w, h);
+  // from the emoji font: a device without that font would show an empty box. The big pieces fly
+  // flat (the library does not turn them), so the direction the beetle looks in is drawn into
+  // the picture: `turn` in radians, 0 = head up. The picture is a square that holds any turn.
+  function bugShape(scalar: number, turn: number) {
+    const side = Math.ceil(19 * scalar);
+    const off = new OffscreenCanvas(side, side);
     const c = off.getContext('2d')!;
     const u = scalar;
     const ink = '#1b1a17';
+    c.translate(side / 2, side / 2);
+    c.rotate(turn);
+    c.translate(-6 * u, -7 * u);
     c.fillStyle = ink;
     c.beginPath();
     c.arc(6 * u, 2.9 * u, 2.3 * u, 0, Math.PI * 2);
@@ -64,7 +69,7 @@ const today = berlinDay(new Date());
     return {
       type: 'bitmap' as const,
       bitmap: off.transferToImageBitmap(),
-      matrix: [k, 0, 0, k, (-w * k) / 2, (-h * k) / 2],
+      matrix: [k, 0, 0, k, (-side * k) / 2, (-side * k) / 2],
     };
   }
 
@@ -105,10 +110,14 @@ const today = berlinDay(new Date());
     // API just gets none.
     const big = small ? 1.5 : 1.9;
     type Shape = import('canvas-confetti').Shape;
-    let bug: Shape | null = null;
+    let bugs: Shape[] = [];
     let years: Shape[] = [];
     try {
-      bug = bugShape(big) as unknown as Shape;
+      // Eight beetles, one for each eighth of the circle and each a little off it, so they look
+      // in all directions; the library picks one of them for every piece.
+      bugs = Array.from({ length: 8 }, (_, i) =>
+        bugShape(big, ((i + Math.random()) / 8) * Math.PI * 2) as unknown as Shape,
+      );
       years = ['#b23a5b', '#3f8f9f', '#1b1a17'].map((color) =>
         confetti.shapeFromText({
           text: '2027',
@@ -120,10 +129,10 @@ const today = berlinDay(new Date());
     } catch {
       /* no big pieces on this browser */
     }
-    const cannon = (aim: { angle?: number; spread: number; origin: { x: number; y: number } }, bugs: number, nums: number) => {
+    const cannon = (aim: { angle?: number; spread: number; origin: { x: number; y: number } }, bugCount: number, nums: number) => {
       const p = fire({ ...shot, ...aim, particleCount: count });
       const bigShot = { ...shot, ...aim, scalar: big, flat: true, ticks: 300 };
-      if (bug) fire({ ...bigShot, shapes: [bug], particleCount: bugs });
+      if (bugs.length) fire({ ...bigShot, shapes: bugs, particleCount: bugCount });
       if (years.length) fire({ ...bigShot, shapes: years, particleCount: nums });
       return p ?? Promise.resolve();
     };

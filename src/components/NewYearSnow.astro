@@ -1,10 +1,11 @@
 ---
-// New-year snowfall (2027-01-01): a light snow for a signed-in member during the whole visit,
-// 1–6 January, gathering in a low drift at the foot of the window. KioskLayout renders this
-// only for the same people and days as the confetti (src/lib/seasonal/newYear.ts).
+// Snowfall (first shown 2027-01-01): a light snow for a signed-in member during the whole visit,
+// gathering in a low drift at the foot of the window. KioskLayout renders this when the snow
+// rules say so (src/lib/seasonal/snow.ts): the calendar window, or the admin's switch on
+// /admin/schnee, which wins in both directions and ends by itself.
 // Own loop, no package: the same few flakes go round, it stops in a background tab, and it
-// steps aside where a member writes. Remove the component and its line in KioskLayout when
-// the days are over.
+// steps aside where a member writes. This component STAYS after the winter — the switch brings
+// the snow back when it snows.
 ---
 
 <meta name="mh-newsnow" content="1" />

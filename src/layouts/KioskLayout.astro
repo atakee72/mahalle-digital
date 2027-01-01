@@ -26,16 +26,22 @@ import DemoHead from '../components/demo/DemoHead.astro';
 import NewYearConfetti from '../components/NewYearConfetti.astro';
 import NewYearSnow from '../components/NewYearSnow.astro';
 import { showNewYearConfetti } from '../lib/seasonal/newYear';
+import { snowAudience } from '../lib/seasonal/snow';
+import { currentSnow } from '../lib/seasonal/snowSwitch';
 
 const session = await getSession(Astro.request);
 const isAdmin = session?.user?.role === 'admin';
 const currentPath = Astro.url.pathname;
-const newYear = showNewYearConfetti({
-  now: new Date(),
+const seasonalFor = {
   signedIn: !!session?.user,
   demo: (session?.user as { demo?: true } | undefined)?.demo === true,
   pathname: currentPath,
-});
+};
+const seasonalNow = new Date();
+// Confetti: 1–6 January. Snow: its own calendar window, or the admin's switch (/admin/schnee);
+// the stored switch is asked only for a member who could see snow, and is kept in memory.
+const newYear = showNewYearConfetti({ now: seasonalNow, ...seasonalFor });
+const snow = snowAudience(seasonalFor) && (await currentSnow(seasonalNow)).on;
 
 export interface Props {
   title: string;
@@ -119,7 +125,7 @@ const {
     <ToastProvider client:load />
     <KioskLoader />
     {newYear && <NewYearConfetti />}
-    {newYear && <NewYearSnow />}
+    {snow && <NewYearSnow />}
     {tour && <TourController client:load user={session?.user ?? null} page={page} />}
 
     <main class="flex-1">
