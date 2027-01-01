@@ -18,7 +18,7 @@ These files hold the long notes and histories that used to sit in the root `CLAU
 | Environment Variables | `docs/reference/environment-variables.md` |
 | Pagination · Splash Screen · Page Header · Glass Utility System · Low-perf Device Detector · Animation · Calendar Date Range Selection · Modal scroll-lock | `docs/reference/removed-legacy.md` |
 | Masthead + bottom nav · Page inset rule | `docs/reference/kiosk-chrome.md` |
-| Cold starts · Visitor counting · Förderung page · First database connect · Uploads vs the 4.5 MB cap · New-year confetti + snowfall (2027-01-01) | `docs/reference/platform-notes.md` |
+| Cold starts · Visitor counting · Förderung page · First database connect · Uploads vs the 4.5 MB cap · New-year confetti + snowfall (2027-01-01) · The snow's calendar and admin switch | `docs/reference/platform-notes.md` |
 | Error Monitoring (Sentry) | `docs/reference/error-monitoring.md` |
 | Newsboard (dated rule list) · Forum patterns (dated list) · Marketplace seller identity — moved 2026-12-17 | `docs/reference/area-pointers.md` |
 | Global UI: Toasts & Confirm Dialogs · Page-change loader (the ladybird) — moved 2026-12-17 | `docs/reference/toasts-and-ladybird.md` |
