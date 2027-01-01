@@ -1,21 +1,25 @@
 ---
-// New-year confetti (2027-01-01): one burst per device for a signed-in member, 1–6 January.
+// New-year confetti (2027-01-01): one burst per device and day for a signed-in member,
+// 1–6 January. The day is the server's Berlin day, never the browser's clock.
 // KioskLayout decides WHO and WHEN on the server (src/lib/seasonal/newYear.ts) and renders
 // this component only then — after the last day the script is not in the page any more.
 // Remove the component and its line in KioskLayout when the days are over.
-import { NEW_YEAR_FLAG } from '../lib/seasonal/newYear';
+import { NEW_YEAR_FLAG, berlinDay } from '../lib/seasonal/newYear';
+const today = berlinDay(new Date());
 ---
 
-<meta name="mh-newyear" content={NEW_YEAR_FLAG} />
+<meta name="mh-newyear" content={NEW_YEAR_FLAG} data-day={today} />
 
 <script>
   // A bundled module script: it runs once per document, so a ClientRouter navigation
   // never fires a second burst. The library is loaded only when the burst really happens.
-  const flag = document.querySelector<HTMLMetaElement>('meta[name="mh-newyear"]')?.content;
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="mh-newyear"]');
+  const flag = meta?.content;
+  const today = meta?.dataset.day ?? '';
 
   function seen(): boolean {
     try {
-      return !flag || localStorage.getItem(flag) !== null;
+      return !flag || !today || localStorage.getItem(flag) === today; // once a day
     } catch {
       return true; // storage blocked: no flag possible, so no confetti on every visit
     }
@@ -72,7 +76,7 @@ import { NEW_YEAR_FLAG } from '../lib/seasonal/newYear';
 
     const { default: confetti } = await import('canvas-confetti');
     try {
-      localStorage.setItem(flag!, '1');
+      localStorage.setItem(flag!, today);
     } catch {
       return;
     }
@@ -95,36 +99,41 @@ import { NEW_YEAR_FLAG } from '../lib/seasonal/newYear';
     const count = small ? 45 : 80;
     const shot = { colors, ticks: 260, scalar: small ? 0.9 : 1.1, startVelocity: small ? 38 : 55 };
 
-    // The big pieces: ladybirds and „2027", about three times the size of the paper bits.
-    // Text shapes are drawn once into a bitmap; a browser without that API just gets none.
-    const big = small ? 2.4 : 3.2;
-    const extras = () => {
-      try {
-        const bug = bugShape(big);
-        const years = ['#b23a5b', '#3f8f9f', '#1b1a17'].map((color) =>
-          confetti.shapeFromText({
-            text: '2027',
-            scalar: big,
-            color,
-            fontFamily: '"Bricolage Grotesque", sans-serif',
-          }),
-        );
-        const base = { ticks: 320, scalar: big, gravity: 0.8, startVelocity: small ? 30 : 42, spread: 110 };
-        fire({ ...base, shapes: [bug as unknown as import('canvas-confetti').Shape], flat: true, particleCount: small ? 7 : 12, origin: { x: 0.5, y: 0.4 } });
-        fire({ ...base, shapes: years, flat: true, particleCount: small ? 5 : 9, origin: { x: 0.5, y: 0.4 } });
-      } catch {
-        /* no big pieces on this browser */
-      }
+    // The big pieces: ladybirds and „2027", not quite twice the size of the paper bits. They
+    // leave with each of the three bursts at the paper's own speed, so they spread over the
+    // whole window with it. Text shapes are drawn once into a bitmap; a browser without that
+    // API just gets none.
+    const big = small ? 1.5 : 1.9;
+    type Shape = import('canvas-confetti').Shape;
+    let bug: Shape | null = null;
+    let years: Shape[] = [];
+    try {
+      bug = bugShape(big) as unknown as Shape;
+      years = ['#b23a5b', '#3f8f9f', '#1b1a17'].map((color) =>
+        confetti.shapeFromText({
+          text: '2027',
+          scalar: big,
+          color,
+          fontFamily: '"Bricolage Grotesque", sans-serif',
+        }),
+      );
+    } catch {
+      /* no big pieces on this browser */
+    }
+    const cannon = (aim: { angle?: number; spread: number; origin: { x: number; y: number } }, bugs: number, nums: number) => {
+      const p = fire({ ...shot, ...aim, particleCount: count });
+      const bigShot = { ...shot, ...aim, scalar: big, flat: true, ticks: 300 };
+      if (bug) fire({ ...bigShot, shapes: [bug], particleCount: bugs });
+      if (years.length) fire({ ...bigShot, shapes: years, particleCount: nums });
+      return p ?? Promise.resolve();
     };
 
     const done = Promise.all([
-      fire({ ...shot, particleCount: count, angle: 60, spread: 60, origin: { x: 0, y: 0.75 } }),
-      fire({ ...shot, particleCount: count, angle: 120, spread: 60, origin: { x: 1, y: 0.75 } }),
+      cannon({ angle: 60, spread: 60, origin: { x: 0, y: 0.75 } }, small ? 2 : 3, 2),
+      cannon({ angle: 120, spread: 60, origin: { x: 1, y: 0.75 } }, small ? 2 : 3, 2),
       new Promise<void>((resolve) =>
         setTimeout(() => {
-          const p = fire({ ...shot, particleCount: count, spread: 100, origin: { x: 0.5, y: 0.35 } });
-          extras();
-          (p ?? Promise.resolve()).then(() => resolve());
+          void cannon({ spread: 120, origin: { x: 0.5, y: 0.35 } }, small ? 2 : 4, small ? 2 : 3).then(() => resolve());
         }, 350),
       ),
     ]);

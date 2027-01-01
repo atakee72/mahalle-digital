@@ -5,7 +5,7 @@
 export const NEW_YEAR_FIRST_DAY = '2027-01-01';
 export const NEW_YEAR_LAST_DAY = '2027-01-06';
 
-/** Key of the once-per-device flag in the browser's localStorage. */
+/** Key of the flag in the browser's localStorage; its value is the Berlin day of the last burst (once a day per device). */
 export const NEW_YEAR_FLAG = 'mh-newyear-2027';
 
 /** The calendar day in Europe/Berlin as `YYYY-MM-DD`. */
