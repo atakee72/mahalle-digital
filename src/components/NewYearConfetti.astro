@@ -1,0 +1,76 @@
+---
+// New-year confetti (2027-01-01): one burst per device for a signed-in member, 1–6 January.
+// KioskLayout decides WHO and WHEN on the server (src/lib/seasonal/newYear.ts) and renders
+// this component only then — after the last day the script is not in the page any more.
+// Remove the component and its line in KioskLayout when the days are over.
+import { NEW_YEAR_FLAG } from '../lib/seasonal/newYear';
+---
+
+<meta name="mh-newyear" content={NEW_YEAR_FLAG} />
+
+<script>
+  // A bundled module script: it runs once per document, so a ClientRouter navigation
+  // never fires a second burst. The library is loaded only when the burst really happens.
+  const flag = document.querySelector<HTMLMetaElement>('meta[name="mh-newyear"]')?.content;
+
+  function seen(): boolean {
+    try {
+      return !flag || localStorage.getItem(flag) !== null;
+    } catch {
+      return true; // storage blocked: no flag possible, so no confetti on every visit
+    }
+  }
+
+  // The tour's hello card and any open dialog come first — try again on the next visit.
+  function busy(): boolean {
+    return !!document.querySelector('dialog[open], .tour-hello-scrim, .tour-card');
+  }
+
+  async function burst() {
+    if (window.top !== window.self) return; // Astro's dev iframe mounts a second document
+    if (seen() || busy()) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (document.visibilityState !== 'visible') return;
+
+    const { default: confetti } = await import('canvas-confetti');
+    try {
+      localStorage.setItem(flag!, '1');
+    } catch {
+      return;
+    }
+
+    // On <html>, not <body>: the router replaces <body> on a page change.
+    const canvas = document.createElement('canvas');
+    canvas.setAttribute('aria-hidden', 'true');
+    canvas.style.cssText =
+      'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:45';
+    document.documentElement.appendChild(canvas);
+
+    // Own canvas, no worker: the library's default instance draws through a blob worker.
+    const fire = confetti.create(canvas, {
+      resize: true,
+      useWorker: false,
+      disableForReducedMotion: true,
+    });
+    const colors = ['#b23a5b', '#3f8f9f', '#6b8a4a', '#a3552e', '#e8a53a', '#6f2f59'];
+    const small = window.innerWidth < 640;
+    const count = small ? 45 : 80;
+    const shot = { colors, ticks: 260, scalar: small ? 0.9 : 1.1, startVelocity: small ? 38 : 55 };
+
+    const done = Promise.all([
+      fire({ ...shot, particleCount: count, angle: 60, spread: 60, origin: { x: 0, y: 0.75 } }),
+      fire({ ...shot, particleCount: count, angle: 120, spread: 60, origin: { x: 1, y: 0.75 } }),
+      new Promise<void>((resolve) =>
+        setTimeout(() => {
+          const p = fire({ ...shot, particleCount: count, spread: 100, origin: { x: 0.5, y: 0.35 } });
+          (p ?? Promise.resolve()).then(() => resolve());
+        }, 350),
+      ),
+    ]);
+    await done;
+    canvas.remove();
+  }
+
+  // After hydration, so the tour's hello card (an async decision) is on the page by then.
+  setTimeout(() => void burst(), 1500);
+</script>

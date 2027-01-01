@@ -23,10 +23,18 @@ import SeoHead from '../components/SeoHead.astro';
 import { ViewTransitions } from 'astro:transitions';
 import GoatCounter from '../components/GoatCounter.astro';
 import DemoHead from '../components/demo/DemoHead.astro';
+import NewYearConfetti from '../components/NewYearConfetti.astro';
+import { showNewYearConfetti } from '../lib/seasonal/newYear';
 
 const session = await getSession(Astro.request);
 const isAdmin = session?.user?.role === 'admin';
 const currentPath = Astro.url.pathname;
+const newYear = showNewYearConfetti({
+  now: new Date(),
+  signedIn: !!session?.user,
+  demo: (session?.user as { demo?: true } | undefined)?.demo === true,
+  pathname: currentPath,
+});
 
 export interface Props {
   title: string;
@@ -109,6 +117,7 @@ const {
     {session?.user && session.user.emailVerified !== true && <VerifyEmailBanner client:load />}
     <ToastProvider client:load />
     <KioskLoader />
+    {newYear && <NewYearConfetti />}
     {tour && <TourController client:load user={session?.user ?? null} page={page} />}
 
     <main class="flex-1">

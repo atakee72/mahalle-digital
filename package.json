@@ -36,6 +36,7 @@
     "astro": "^5.14.6",
     "auth-astro": "^4.2.0",
     "bcrypt": "^6.0.0",
+    "canvas-confetti": "^1.9.4",
     "cloudinary": "^2.0.0",
     "date-fns": "^4.1.0",
     "mongodb": "^6.3.0",
@@ -53,6 +54,7 @@
   "devDependencies": {
     "@astrojs/ts-plugin": "^1.10.5",
     "@types/bcrypt": "^5.0.0",
+    "@types/canvas-confetti": "^1.9.0",
     "@types/node": "^20.0.0",
     "@types/nodemailer": "^8.0.1",
     "@types/qrcode": "^1.5.6",
