@@ -7,6 +7,7 @@ import { getSession } from 'auth-astro/server';
 import { SNOW_FIRST_DAY, SNOW_LAST_DAY, SNOW_ON_DAYS, addDays, isSnowWindow } from '../../lib/seasonal/snow';
 import { berlinDay } from '../../lib/seasonal/newYear';
 import { currentSnow } from '../../lib/seasonal/snowSwitch';
+import { isDemoDeployment } from '../../lib/demo/demoMode';
 
 const session = await getSession(Astro.request);
 if (!session?.user) {
@@ -14,6 +15,9 @@ if (!session?.user) {
 }
 Astro.response.headers.set('Cache-Control', 'no-store');
 const isAdmin = session.user.role === 'admin';
+// The demo never snows and refuses every write: the page says so and shows the buttons switched off,
+// instead of „Es schneit." and a press that only answers „Das hat nicht geklappt." (2027-01-01).
+const demo = isDemoDeployment();
 
 const now = new Date();
 const state = isAdmin ? await currentSnow(now, { fresh: true }) : null;
@@ -21,9 +25,11 @@ const today = berlinDay(now);
 const inWindow = isSnowWindow(today);
 // An „on" button is offered only where it changes something: while it does not snow, or when it
 // would carry the snow past the day it ends on now.
-const onChoices = state
-  ? SNOW_ON_DAYS.filter((n) => !state.on || !state.untilDay || addDays(today, n) > state.untilDay)
-  : [];
+const onChoices = demo
+  ? [...SNOW_ON_DAYS]
+  : state
+    ? SNOW_ON_DAYS.filter((n) => !state.on || !state.untilDay || addDays(today, n) > state.untilDay)
+    : [];
 // What comes after a switched-on snow runs out: inside the calendar the snow goes on.
 const afterSwitch = state?.untilDay && isSnowWindow(addDays(state.untilDay, 1));
 const de = (day: string) => {
@@ -33,6 +39,7 @@ const de = (day: string) => {
 const btn = 'border:1.5px solid var(--k-ink); border-radius:999px; padding:9px 18px; font-size:14px; font-weight:700; cursor:pointer;';
 const solid = `${btn} background:var(--k-accent); color:var(--k-paper);`;
 const plain = `${btn} background:var(--k-paper); color:var(--k-ink);`;
+const off = `${btn} background:var(--k-paper); color:var(--k-ink-mute); border-color:var(--k-ink-mute); cursor:not-allowed;`;
 ---
 
 <AdminLayout title="Mahalle · Schnee" user={session.user} wordmark="schnee" ribbonEcho="siteSettings._id === 'snow'">
@@ -40,31 +47,47 @@ const plain = `${btn} background:var(--k-paper); color:var(--k-ink);`;
     <div class="mx-auto font-bricolage" style="max-width:560px; padding:48px 24px;">
       <div class="font-dmmono" style="font-size:10px; letter-spacing:0.14em; color:var(--k-ink-mute); text-transform:uppercase;">Schnee · Kalender {de(SNOW_FIRST_DAY)} – {de(SNOW_LAST_DAY)}</div>
 
-      <h1 style="font-size:22px; font-weight:800; letter-spacing:-0.02em; margin:8px 0 0;" data-snow-on={state.on ? '1' : '0'} data-snow-by={state.by}>
-        {state.on ? 'Es schneit.' : 'Es schneit nicht.'}
-      </h1>
-      <p style="font-size:13.5px; color:var(--k-ink-soft); margin:10px 0 0;">
-        {state.by === 'switch' && state.on && <>Von dir eingeschaltet, bis einschließlich {de(state.untilDay!)}. {afterSwitch ? `Danach entscheidet wieder der Kalender: Es schneit weiter bis ${de(SNOW_LAST_DAY)}.` : 'Danach hört der Schnee von selbst auf.'}</>}
-        {state.by === 'switch' && !state.on && <>Von dir ausgeschaltet, bis einschließlich {de(state.untilDay!)}.</>}
-        {state.by === 'calendar' && state.on && <>Nach Kalender, bis einschließlich {de(state.untilDay!)}.</>}
-        {state.by === 'calendar' && !state.on && <>Der Kalender ist vorbei. Wenn es draußen schneit, kannst du den Schnee hier für ein paar Tage einschalten.</>}
-      </p>
+      {demo ? (
+        <>
+          <h1 style="font-size:22px; font-weight:800; letter-spacing:-0.02em; margin:8px 0 0;" data-snow-demo>In der Demo schneit es nicht.</h1>
+          <p style="font-size:13.5px; color:var(--k-ink-soft); margin:10px 0 0;">Im echten Mahalle fällt der Schnee nach Kalender, und die Moderation schaltet ihn hier für ein paar Tage ein oder wieder aus – ein eingeschalteter Schnee hört von selbst auf. Die Demo ist nur zum Lesen: Die Knöpfe zeigen, wie der Schalter aussieht, sie ändern nichts.</p>
+          <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:22px;">
+            {onChoices.map((n) => (
+              <button type="button" class="font-bricolage" disabled style={off}>Einschalten für {n} Tage</button>
+            ))}
+            <button type="button" class="font-bricolage" disabled style={off}>Ausschalten</button>
+          </div>
+        </>
+      ) : (
+        <>
+        <h1 style="font-size:22px; font-weight:800; letter-spacing:-0.02em; margin:8px 0 0;" data-snow-on={state.on ? '1' : '0'} data-snow-by={state.by}>
+          {state.on ? 'Es schneit.' : 'Es schneit nicht.'}
+        </h1>
+        <p style="font-size:13.5px; color:var(--k-ink-soft); margin:10px 0 0;">
+          {state.by === 'switch' && state.on && <>Von dir eingeschaltet, bis einschließlich {de(state.untilDay!)}. {afterSwitch ? `Danach entscheidet wieder der Kalender: Es schneit weiter bis ${de(SNOW_LAST_DAY)}.` : 'Danach hört der Schnee von selbst auf.'}</>}
+          {state.by === 'switch' && !state.on && <>Von dir ausgeschaltet, bis einschließlich {de(state.untilDay!)}.</>}
+          {state.by === 'calendar' && state.on && <>Nach Kalender, bis einschließlich {de(state.untilDay!)}.</>}
+          {state.by === 'calendar' && !state.on && <>Der Kalender ist vorbei. Wenn es draußen schneit, kannst du den Schnee hier für ein paar Tage einschalten.</>}
+        </p>
 
-      <div style={`display:flex; flex-wrap:wrap; gap:10px; margin-top:${onChoices.length ? 22 : 12}px;`}>
-        {onChoices.map((n) => (
-          <button type="button" class="font-bricolage" data-snow-action="on" data-snow-days={n} style={state.on ? plain : solid}>
-            {state.on ? `Verlängern: ${n} Tage ab heute` : `Einschalten für ${n} Tage`}
-          </button>
-        ))}
-      </div>
-      <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:10px;">
-        {state.on && (
-          <button type="button" class="font-bricolage" data-snow-action="off" style={solid}>Ausschalten</button>
-        )}
-        {state.by === 'switch' && inWindow && (
-          <button type="button" class="font-bricolage" data-snow-action="calendar" style={plain}>Wieder nach Kalender</button>
-        )}
-      </div>
+        <div style={`display:flex; flex-wrap:wrap; gap:10px; margin-top:${onChoices.length ? 22 : 12}px;`}>
+          {onChoices.map((n) => (
+            <button type="button" class="font-bricolage" data-snow-action="on" data-snow-days={n} style={state.on ? plain : solid}>
+              {state.on ? `Verlängern: ${n} Tage ab heute` : `Einschalten für ${n} Tage`}
+            </button>
+          ))}
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:10px;">
+          {state.on && (
+            <button type="button" class="font-bricolage" data-snow-action="off" style={solid}>Ausschalten</button>
+          )}
+          {state.by === 'switch' && inWindow && (
+            <button type="button" class="font-bricolage" data-snow-action="calendar" style={plain}>Wieder nach Kalender</button>
+          )}
+        </div>
+
+        </>
+      )}
 
       <p id="snow-msg" role="status" class="font-dmmono" style="font-size:12px; color:var(--k-ink-mute); margin:14px 0 0; min-height:1em;"></p>
       <p style="font-size:12.5px; color:var(--k-ink-mute); margin:18px 0 0;">Der Schnee fällt nur für angemeldete Mitglieder, nicht in der Demo, nicht auf der Druckseite, nicht auf Schreibseiten und nicht bei „Bewegung reduzieren“. Eine Änderung kommt bei allen innerhalb von etwa fünf Minuten an, jeweils beim nächsten Seitenwechsel. Hier im Admin-Bereich schneit es nie.</p>
@@ -101,7 +124,7 @@ const plain = `${btn} background:var(--k-paper); color:var(--k-ink);`;
             // Success: reload and let the server say what is stored now.
             if (r.ok) { location.reload(); return; }
             btns.forEach(function (b) { b.disabled = false; });
-            if (msg) msg.textContent = 'Das hat nicht geklappt.';
+            if (msg) msg.textContent = r.status === 403 ? 'Das geht hier nicht: nur für Admins, und die Demo ist nur zum Lesen.' : 'Das hat nicht geklappt.';
           })
           .catch(function () {
             btns.forEach(function (b) { b.disabled = false; });
